@@ -3,9 +3,11 @@
 import pygame
 import pytest
 
-from engine.match import MatchEngine
+from engine.actions import Intensity, MakeRun, RunType
 from engine.loader import load_setup
-from helpers import Watcher, play, everything
+from engine.match import MatchEngine
+from engine.vec import Vec2
+from helpers import Watcher, everything, make_player, make_state, play
 from view.pygame_renderer import MAX_SPEED, PygameRenderer, ViewerClosed
 
 
@@ -30,6 +32,22 @@ def test_watching_does_not_change_the_match(viewer):
     log = play(3, alone).log.to_bytes()
     assert play(3, viewer, watched).log.to_bytes() == log
     assert alone.seen == watched.seen
+
+
+def test_the_space_overlay_draws_without_changing_the_state(viewer):
+    state = make_state()
+    home, away = state.teams
+    runner, rival = make_player(Vec2(0, 5)), make_player(Vec2(20, 0), player_id=101, team=away)
+    runner.team = home
+    runner.intent = MakeRun(Vec2(15, 5), RunType.OVERLAP, Intensity.SPRINT, 0)
+    state.teams[home].on_pitch, state.teams[away].on_pitch = [runner], [rival]
+    before = everything(state)
+    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s))
+    viewer._handle_input()
+    viewer.on_tick(state)
+    viewer._draw(1.0)
+    assert viewer._current.space and viewer._current.players[1].run.label == "OVERLAP"
+    assert everything(state) == before
 
 
 def test_closing_the_window_stops_the_match(viewer):

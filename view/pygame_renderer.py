@@ -13,7 +13,7 @@ from engine.pitch import Pitch, Rect
 from engine.state import MatchState
 from engine.vec import Vec2, Vec3
 from view.ball_track import BallTrack
-from view.snapshot import PlayerView, Snapshot
+from view.snapshot import SPACE_CELL, PlayerView, Snapshot, cell_centre
 
 FPS = 60
 SCALE = 10  # pixels per metre
@@ -33,6 +33,8 @@ SHADOW = (28, 84, 38)
 HEADER_BACKGROUND = (24, 28, 34)
 HOME, HOME_KEEPER = (200, 40, 50), (240, 170, 40)
 AWAY, AWAY_KEEPER = (40, 80, 190), (120, 60, 160)
+RUN_ARROW = (255, 215, 90)
+SPACE_STRENGTH = 0.55  # how strongly the overlay tints the grass
 
 
 class ViewerClosed(Exception):
@@ -54,13 +56,14 @@ class PygameRenderer:
         self._frame_clock = pygame.time.Clock()
         self._speed = max(MIN_SPEED, min(MAX_SPEED, speed))
         self._paused = False
+        self._shows_space = False
         self._screen_time_owed = 0.0
         self._previous: Snapshot | None = None
         self._current: Snapshot | None = None
         self._ball_track = BallTrack()
 
     def on_tick(self, state: MatchState) -> None:
-        self._previous, self._current = self._current, Snapshot.of(state)
+        self._previous, self._current = self._current, Snapshot.of(state, self._shows_space)
         self._ball_track.add(self._current)
         self._screen_time_owed += TICK_SECONDS / self._speed
         # At high speeds several ticks share a frame, so some ticks draw nothing.
@@ -92,6 +95,8 @@ class PygameRenderer:
                 raise ViewerClosed
             if event.key == pygame.K_SPACE:
                 self._paused = not self._paused
+            elif event.key == pygame.K_s:
+                self._shows_space = not self._shows_space
             elif event.key == pygame.K_UP:
                 self._speed = min(MAX_SPEED, self._speed * 2)
             elif event.key == pygame.K_DOWN:
@@ -101,7 +106,11 @@ class PygameRenderer:
         if self._current is None:
             return
         self._screen.fill(GRASS)
+        if self._shows_space:
+            self._draw_space(self._current)
         self._draw_pitch()
+        if self._shows_space:
+            self._draw_runs(self._current, progress)
         for player_id, player in self._current.players.items():
             self._draw_player(player, self._position(player_id, player, progress))
         self._draw_ball(self._ball_track.position(progress))
@@ -114,6 +123,37 @@ class PygameRenderer:
         if before is None:
             return player.position
         return before.position + (player.position - before.position) * progress
+
+    def _draw_space(self, snapshot: Snapshot) -> None:
+        """Tint each square toward the team that would get there first."""
+        if snapshot.space is None:
+            return
+        rows = max(row for _, row in snapshot.space) + 1
+        width = round(SPACE_CELL * SCALE) + 1
+        height = round(self._pitch.width / rows * SCALE) + 1
+        for (column, row), share in snapshot.space.items():
+            team = HOME if share > 0.5 else AWAY
+            strength = abs(share - 0.5) * 2 * SPACE_STRENGTH
+            colour = [round(g + (t - g) * strength) for g, t in zip(GRASS, team)]
+            x, y = self._to_screen(cell_centre(column, row))
+            pygame.draw.rect(
+                self._screen, colour, (x - width // 2, y - height // 2, width, height)
+            )
+
+    def _draw_runs(self, snapshot: Snapshot, progress: float) -> None:
+        """An arrow and a label for every run being made."""
+        for player_id, player in snapshot.players.items():
+            if player.run is None:
+                continue
+            start = pygame.Vector2(self._to_screen(self._position(player_id, player, progress)))
+            end = pygame.Vector2(self._to_screen(player.run.target))
+            pygame.draw.line(self._screen, RUN_ARROW, start, end, 2)
+            if start.distance_to(end) > PLAYER_RADIUS:
+                back = (start - end).normalize() * 10
+                tips = [end, end + back.rotate(28), end + back.rotate(-28)]
+                pygame.draw.polygon(self._screen, RUN_ARROW, tips)
+            label = self._label_font.render(_readable(player.run.label), True, RUN_ARROW)
+            self._screen.blit(label, label.get_rect(midtop=(end.x, end.y + 6)))
 
     def _draw_pitch(self) -> None:
         half_length, half_width = self._pitch.length / 2, self._pitch.width / 2
