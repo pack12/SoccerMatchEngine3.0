@@ -7,13 +7,8 @@ from dataclasses import dataclass, fields
 from engine import constants as c
 
 
-@dataclass(frozen=True)
-class Physical:
-    pace: int
-    acceleration: int
-    agility: int
-    stamina: int
-    natural_fitness: int
+class _AttributeGroup:
+    """Checks every value is on the 1-20 scale."""
 
     def __post_init__(self) -> None:
         for f in fields(self):
@@ -25,9 +20,32 @@ class Physical:
 
 
 @dataclass(frozen=True)
-class Attributes:
-    """Raw values. Only AttributeModel may read them. Other groups join when used."""
+class Technical(_AttributeGroup):
+    passing: int
+    first_touch: int
+    technique: int
 
+
+@dataclass(frozen=True)
+class Mental(_AttributeGroup):
+    anticipation: int
+
+
+@dataclass(frozen=True)
+class Physical(_AttributeGroup):
+    pace: int
+    acceleration: int
+    agility: int
+    stamina: int
+    natural_fitness: int
+
+
+@dataclass(frozen=True)
+class Attributes:
+    """Raw values. Only AttributeModel may read them. More join when they're used."""
+
+    technical: Technical
+    mental: Mental
     physical: Physical
 
 

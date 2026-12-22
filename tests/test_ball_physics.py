@@ -11,6 +11,7 @@ from engine.vec import ZERO3, Vec2, Vec3
 from helpers import make_state
 
 PHYSICS = Physics(AttributeModel())
+AERIAL = (Delivery.FLOATED, Delivery.WHIPPED, Delivery.DRIVEN)
 ORIGIN = Vec3(0, 0, 0)
 
 
@@ -78,12 +79,30 @@ def test_prediction_between_substeps_is_in_between():
     assert before.x < middle.x < after.x
 
 
-@pytest.mark.parametrize("delivery", list(Delivery))
+@pytest.mark.parametrize("delivery", AERIAL)
 @pytest.mark.parametrize("target", [Vec2(12, 0), Vec2(-20, 15), Vec2(0, -30)])
 def test_launch_lands_near_its_target(delivery, target):
     launch = PHYSICS.solve_launch(ORIGIN, Vec3(target.x, target.y, 0), delivery)
     landing = first_landing(fly(Ball(ORIGIN, launch), 6))
     assert landing.ground().distance_to(target) < 0.7
+
+
+@pytest.mark.parametrize("distance", [5, 20, 35])
+def test_a_ground_pass_rolls_to_its_target_at_a_playable_speed(distance):
+    launch = PHYSICS.solve_launch(ORIGIN, Vec3(distance, 0, 0), Delivery.GROUND)
+    path = fly(Ball(ORIGIN, launch), 8)
+    assert all(p.z == 0 for p in path)
+    a, b = next((a, b) for a, b in zip(path, path[1:]) if b.x >= distance)
+    speed = (b.x - a.x) / SUBSTEP_SECONDS
+    assert speed == pytest.approx(c.GROUND_ARRIVAL_SPEED, abs=0.5)
+
+
+def test_predicted_path_matches_single_predictions():
+    ball = Ball(ORIGIN, Vec3(12, 3, 8))
+    path = PHYSICS.predict_path(ball, 3)
+    assert len(path) == 12
+    for i in (0, 5, 11):
+        assert path[i] == PHYSICS.predict_ball(ball, (i + 1) * c.TICK_SECONDS)
 
 
 def test_launch_can_drop_onto_a_players_head():

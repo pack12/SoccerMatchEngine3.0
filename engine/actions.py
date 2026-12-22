@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from engine.vec import Vec2
+
+if TYPE_CHECKING:
+    from engine.state import PlayerInMatch
 
 
 class Intensity(Enum):
@@ -16,6 +20,7 @@ class Intensity(Enum):
 
 
 class Delivery(Enum):
+    GROUND = "GROUND"
     FLOATED = "FLOATED"
     WHIPPED = "WHIPPED"
     DRIVEN = "DRIVEN"
@@ -29,3 +34,15 @@ class Action:
 class MoveTo(Action):
     target: Vec2
     intensity: Intensity
+
+
+@dataclass(frozen=True)
+class Pass(Action):
+    receiver: PlayerInMatch
+    delivery: Delivery
+
+
+class PassType(Enum):
+    SHORT = "SHORT"
+    LONG = "LONG"
+    THROW = "THROW"

@@ -23,6 +23,7 @@ class Snapshot:
     minute: int
     score_line: str
     ball: Vec3
+    restart: str | None  # what the ball is dead for
     players: dict[int, PlayerView]
 
     @staticmethod
@@ -33,6 +34,7 @@ class Snapshot:
             minute=state.clock.match_minute(),
             score_line=f"{home.name} {state.score[home]} - {state.score[away]} {away.name}",
             ball=state.ball.position,
+            restart=state.restart.type.value if state.restart else None,
             players={
                 p.player.id: PlayerView(
                     position=p.position,

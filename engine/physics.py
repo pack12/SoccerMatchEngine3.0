@@ -36,11 +36,18 @@ class Physics:
         self._attributes = attributes
 
     def step(self, state: MatchState, dt: float) -> list[Vec3]:
-        """Move everything by `dt`. Returns the ball's path: its start, then each substep."""
+        """Move everything by `dt`. Returns the ball's path: its start, then each substep.
+
+        A ball at a player's feet goes where he goes, so its path has just two points.
+        """
         for p in state.players():
             self._move_player(p, dt)
         ball = state.ball
         path = [ball.position]
+        if state.ball_owner is not None:
+            feet = state.ball_owner.position
+            ball.position = Vec3(feet.x, feet.y, 0.0)
+            return [*path, ball.position]
         for _ in range(c.PHYSICS_SUBSTEPS):
             ball.position, ball.velocity = _advance(
                 ball.position, ball.velocity, dt / c.PHYSICS_SUBSTEPS
@@ -57,8 +64,23 @@ class Physics:
         rest = max(0.0, t - whole_steps * SUBSTEP_SECONDS)
         return position + velocity * rest
 
+    def predict_path(self, ball: Ball, seconds: float) -> list[Vec3]:
+        """Where the ball will be at the end of each tick, up to `seconds` ahead.
+
+        Much cheaper than calling predict_ball for each time. Stops once the ball does.
+        """
+        position, velocity = ball.position, ball.velocity
+        path = []
+        for _ in range(round(seconds / c.TICK_SECONDS)):
+            for _ in range(c.PHYSICS_SUBSTEPS):
+                position, velocity = _advance(position, velocity, SUBSTEP_SECONDS)
+            path.append(position)
+            if velocity == ZERO3:
+                break
+        return path
+
     def solve_launch(self, start: Vec3, target: Vec3, delivery: Delivery) -> Vec3:
-        """The launch velocity that drops the ball onto `target`.
+        """The launch velocity that drops the ball onto `target`, or rolls it there.
 
         A target out of range gets the hardest possible kick, which falls short.
         """
@@ -66,6 +88,8 @@ class Physics:
         distance = gap.length()
         if distance == 0:
             return ZERO3
+        if delivery is Delivery.GROUND:
+            return Vec3(gap.x, gap.y, 0.0) * (_ground_launch_speed(distance) / distance)
         angle = _LAUNCH_ANGLE[delivery]
         flat, up = math.cos(angle), math.sin(angle)
         direction = Vec3(gap.x / distance * flat, gap.y / distance * flat, up)
@@ -156,6 +180,17 @@ def _roll(position: Vec3, velocity: Vec3, dt: float) -> tuple[Vec3, Vec3]:
         return position, ZERO3
     velocity = velocity * (slower / speed)
     return position + velocity * dt, velocity
+
+
+def _ground_launch_speed(distance: float) -> float:
+    """The speed at which a rolling ball reaches `distance` still moving at arrival speed.
+
+    Solves v dv/dx = -(rolling + drag * v^2) for the starting speed.
+    """
+    rolling, drag = c.ROLLING_DECELERATION, c.AIR_DRAG
+    at_target = rolling + drag * c.GROUND_ARRIVAL_SPEED**2
+    at_start = at_target * math.exp(2 * drag * distance)
+    return min(c.MAX_LAUNCH_SPEED, math.sqrt((at_start - rolling) / drag))
 
 
 def _segments(ball: Ball) -> Iterator[tuple[Vec3, Vec3]]:

@@ -1,4 +1,4 @@
-# Soccer match engine design (v26)
+# Soccer match engine design (v27)
 
 > **Purpose:** The match engine takes two teams, their lineups, their tactics and a seed. It simulates 90 minutes tick by tick, with players deciding and moving and the ball following physics. It produces a result, stats and an event log, and a renderer can watch it live.
 
@@ -45,6 +45,7 @@
 | v24 | Keeper distribution | Ball-in-hands state and the 8-second rule, keeper protection and double handling, Kicking and Throwing, keeper distribution instructions, `chooseDistribution()`, throw and kick styles, `DropToFeet`, distribution plan, pass types |
 | v25 | Milestone 1 build | `MatchState.players()` is derived from both teams' `onPitch` (sorted by id), not stored; `Tactic.anchorFor` takes the player, since it needs his settings |
 | v26 | Milestone 2 build | 10 physics substeps per tick, with contacts checked along the ball's path; `predictBall` takes the ball; attributes on a 1-20 scale; `PlayerInMatch.desiredVelocity`, `MoveTo.intensity`, and top speed, acceleration, braking, drain and recovery on `AttributeModel` |
+| v27 | Milestone 3 build | `RESTART` event; `PASS` logged once its outcome is known; `GROUND` delivery and `Pass.delivery`; a touch partway through a tick takes effect at that point; `MatchState.tick` and `Restart.taker`; the clock waits for each half's kick-off; `Physics.predictPath` |
 
 ---
 
@@ -186,6 +187,7 @@ class MatchEngine {
   -tick()
 }
 class MatchState {
+  +tick: int
   +clock: MatchClock
   +attackingDirection: Map~Team, int~
   +kickOffTeam: Team
@@ -240,6 +242,7 @@ class Phase {
 class Restart {
   +type: RestartType
   +team: Team
+  +taker: PlayerInMatch
   +position: Vec2
   +phase: RestartPhase
   +quickAllowed: bool
@@ -286,6 +289,7 @@ class Pitch {
 class Physics {
   +step(state, dt) List~Vec3~
   +predictBall(ball, t) Vec3
+  +predictPath(ball, seconds) List~Vec3~
   +solveLaunch(from, target, delivery) Vec3
   +contactWindow(ball, minHeight, maxHeight) ContactWindow
   +bodyContactPart(ball, p) BodyPart
@@ -415,6 +419,7 @@ class EventType {
   OFFSIDE
   GOAL
   KICK_OFF
+  RESTART
   PERIOD_START
   PERIOD_END
   RESTART_TIMEOUT
@@ -694,6 +699,7 @@ class RunType {
 }
 class Pass {
   +receiver
+  +delivery: Delivery
 }
 class Cross {
   +targetZone: Vec2
@@ -784,6 +790,7 @@ class KickStyle {
 class DropToFeet
 class Delivery {
   <<enumeration>>
+  GROUND
   FLOATED
   WHIPPED
   DRIVEN
@@ -2538,7 +2545,9 @@ FULL_TIME --> [*] : build MatchResult
 
 ## 16. One tick
 
-**Substeps:** each 0.25 s tick has 10 physics substeps of 0.025 s, because a 30 m/s ball moves 7.5 m in a tick. `Physics.step()` returns the ball's path through them, and touches and line crossings are checked along that path, not only at the end of the tick.
+**Substeps:** each 0.25 s tick has 10 physics substeps of 0.025 s, because a 30 m/s ball moves 7.5 m in a tick. `Physics.step()` returns the ball's path through them, and touches and line crossings are checked along that path, not only at the end of the tick. A player who touches the ball partway through a tick takes it at that point and has it for the rest of the tick; he kicks on a later tick.
+
+**Logging passes and restarts:** a `PASS` event is logged once the pass is completed, intercepted or out, with the position it was kicked from. Kick-offs log `KICK_OFF`; every other restart logs `RESTART` with its type in `fromSetPiece` and its taker, when it's taken. The clock starts each half at its kick-off, not while players walk into position.
 
 ```mermaid
 sequenceDiagram
