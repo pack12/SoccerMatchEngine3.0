@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from engine.clock import Period
 from engine.state import MatchState
-from engine.vec import Vec2
+from engine.vec import Vec2, Vec3
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,7 @@ class Snapshot:
     period: Period
     minute: int
     score_line: str
+    ball: Vec3
     players: dict[int, PlayerView]
 
     @staticmethod
@@ -31,6 +32,7 @@ class Snapshot:
             period=state.clock.period,
             minute=state.clock.match_minute(),
             score_line=f"{home.name} {state.score[home]} - {state.score[away]} {away.name}",
+            ball=state.ball.position,
             players={
                 p.player.id: PlayerView(
                     position=p.position,

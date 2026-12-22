@@ -11,7 +11,7 @@ import pygame
 from engine.constants import TICK_SECONDS
 from engine.pitch import Pitch, Rect
 from engine.state import MatchState
-from engine.vec import Vec2
+from engine.vec import Vec2, Vec3
 from view.snapshot import PlayerView, Snapshot
 
 FPS = 60
@@ -20,10 +20,14 @@ MARGIN = 40
 HEADER = 50
 LINE = 2
 PLAYER_RADIUS = 11
+BALL_RADIUS = 5
+BALL_GROWTH = 0.6  # extra pixels of radius per metre of height
 MIN_SPEED, MAX_SPEED = 1, 512
 
 GRASS = (46, 125, 60)
 WHITE = (240, 240, 240)
+BLACK = (20, 20, 20)
+SHADOW = (28, 84, 38)
 HEADER_BACKGROUND = (24, 28, 34)
 HOME, HOME_KEEPER = (200, 40, 50), (240, 170, 40)
 AWAY, AWAY_KEEPER = (40, 80, 190), (120, 60, 160)
@@ -96,6 +100,7 @@ class PygameRenderer:
         self._draw_pitch()
         for player_id, player in self._current.players.items():
             self._draw_player(player, self._position(player_id, player, progress))
+        self._draw_ball(self._ball_position(self._current, progress))
         self._draw_header(self._current)
         pygame.display.flip()
 
@@ -105,6 +110,10 @@ class PygameRenderer:
         if before is None:
             return player.position
         return before.position + (player.position - before.position) * progress
+
+    def _ball_position(self, current: Snapshot, progress: float) -> Vec3:
+        before = self._previous.ball if self._previous else current.ball
+        return before + (current.ball - before) * progress
 
     def _draw_pitch(self) -> None:
         half_length, half_width = self._pitch.length / 2, self._pitch.width / 2
@@ -134,6 +143,15 @@ class PygameRenderer:
         pygame.draw.circle(self._screen, WHITE, centre, PLAYER_RADIUS, 1)
         label = self._label_font.render(player.label, True, WHITE)
         self._screen.blit(label, label.get_rect(center=centre))
+
+    def _draw_ball(self, ball: Vec3) -> None:
+        """The ball rises up the screen with height, leaving its shadow on the ground."""
+        x, ground_y = self._to_screen(ball.ground())
+        pygame.draw.circle(self._screen, SHADOW, (x, ground_y), BALL_RADIUS)
+        centre = (x, ground_y - round(ball.z * SCALE))
+        radius = BALL_RADIUS + round(ball.z * BALL_GROWTH)
+        pygame.draw.circle(self._screen, WHITE, centre, radius)
+        pygame.draw.circle(self._screen, BLACK, centre, radius, 1)
 
     def _draw_header(self, snapshot: Snapshot) -> None:
         pygame.draw.rect(self._screen, HEADER_BACKGROUND, (0, 0, self._size[0], HEADER))
