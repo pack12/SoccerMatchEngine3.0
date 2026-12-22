@@ -5,7 +5,17 @@ from __future__ import annotations
 import math
 
 from engine import constants as c
-from engine.actions import Header, Intensity, MoveTo, Shoot
+from engine.actions import (
+    Clear,
+    Control,
+    Dribble,
+    Header,
+    Intensity,
+    Jockey,
+    MoveTo,
+    Shoot,
+    Tackle,
+)
 from engine.attributes import AttributeModel
 from engine.state import PlayerInMatch
 from engine.vec import ZERO2, Vec2
@@ -24,17 +34,26 @@ class Steering:
 
     def desired_velocity(self, p: PlayerInMatch) -> Vec2:
         """The velocity to aim for this tick, slowing down in time to stop on the target."""
-        if isinstance(p.intent, (Header, Shoot)):
+        intent = p.intent
+        if isinstance(intent, (Header, Shoot, Control, Clear)):
             return p.velocity  # he keeps running onto the ball
-        if not isinstance(p.intent, MoveTo):
+        if isinstance(intent, Dribble):
+            return intent.direction * self._attributes.carry_speed(p)
+        if isinstance(intent, MoveTo):
+            target, intensity = intent.target, intent.intensity
+        elif isinstance(intent, Tackle):
+            target, intensity = intent.target.position, Intensity.SPRINT
+        elif isinstance(intent, Jockey):
+            target, intensity = intent.spot, Intensity.RUN
+        else:
             return ZERO2
-        gap = p.intent.target - p.position
+        gap = target - p.position
         distance = gap.length()
         if distance <= c.ARRIVAL_DISTANCE:
             return ZERO2
         direction = gap * (1 / distance)
         speed = min(
-            _AIM_SPEED[p.intent.intensity],
+            _AIM_SPEED[intensity],
             self._attributes.top_speed(p),
             _stopping_speed(distance, p.velocity.dot(direction), self._attributes.braking(p)),
         )

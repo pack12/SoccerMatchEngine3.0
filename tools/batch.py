@@ -46,7 +46,10 @@ def play_one(seed: int) -> MatchSummary:
         "crosses",
         "passes",
         "passes_completed",
+        "long_passes",
         "interceptions",
+        "tackles_won",
+        "tackles_lost",
         "aerial_duels_won",
         "offsides",
     )

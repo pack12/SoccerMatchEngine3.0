@@ -9,6 +9,7 @@ from enum import Enum
 from engine.actions import Action
 from engine.clock import MatchClock
 from engine.player import Player
+from engine.settings import NEUTRAL_SETTINGS, EffectiveSettings
 from engine.setup import LineupSlot, Team
 from engine.tactic import Phase, Position, Tactic
 from engine.vec import ZERO2, ZERO3, Vec2, Vec3
@@ -56,6 +57,7 @@ class PlayerInMatch:
     condition: float = 1.0  # 0 to 1, long-term
     sprint_energy: float = 1.0  # 0 to 1, short-term
     recovering_until: int = 0  # the tick from which he can act again
+    settings: EffectiveSettings = NEUTRAL_SETTINGS
 
     def can_act(self, tick: int) -> bool:
         return tick >= self.recovering_until

@@ -36,7 +36,8 @@ class Physics:
     def __init__(self, attributes: AttributeModel, pitch: Pitch = Pitch()) -> None:
         self._attributes = attributes
         self._pitch = pitch
-        self._forecast: tuple[Vec3, Vec3, float, list[Vec3]] | None = None
+        self._forecast_from: tuple[Vec3, Vec3] | None = None
+        self._forecast: list[tuple[Vec3, Vec3]] = []  # position and velocity after each tick
 
     def step(self, state: MatchState, dt: float) -> list[Vec3]:
         """Move everything by `dt`. Returns the ball's path: its start, then each substep.
@@ -73,20 +74,24 @@ class Physics:
         """Where the ball will be at the end of each tick, up to `seconds` ahead.
 
         Much cheaper than calling predict_ball for each time. Stops once the ball does. The
-        last answer is kept, because several players ask the same question each tick.
+        last forecast is kept: several players ask each tick, and while nobody touches the
+        ball, the next tick's forecast is the same one moved on by a tick.
         """
-        position, velocity = ball.position, ball.velocity
-        if self._forecast is not None and self._forecast[:3] == (position, velocity, seconds):
-            return self._forecast[3]
-        path = []
-        for _ in range(round(seconds / c.TICK_SECONDS)):
+        now = (ball.position, ball.velocity)
+        ticks = round(seconds / c.TICK_SECONDS)
+        if self._forecast_from == now:
+            states = self._forecast
+        elif self._forecast and self._forecast[0] == now:
+            states = self._forecast[1:]
+        else:
+            states = []
+        position, velocity = states[-1] if states else now
+        while len(states) < ticks and not (states and velocity == ZERO3):
             for _ in range(c.PHYSICS_SUBSTEPS):
                 position, velocity = _advance(position, velocity, SUBSTEP_SECONDS)
-            path.append(position)
-            if velocity == ZERO3:
-                break
-        self._forecast = (ball.position, ball.velocity, seconds, path)
-        return path
+            states.append((position, velocity))
+        self._forecast_from, self._forecast = now, states
+        return [state[0] for state in states[:ticks]] or [ball.position]
 
     @staticmethod
     def _bounce_off_frame(ball: Ball, at: Vec3, is_bar: bool) -> None:

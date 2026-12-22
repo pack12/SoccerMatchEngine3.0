@@ -20,13 +20,13 @@ from engine.attributes import AttributeModel
 from engine.clock import Period
 from engine.condition import ConditionModel
 from engine.constants import TICK_SECONDS
-from engine.decisions import GoalkeeperDecisionMaker, PlaceholderDecisionMaker
+from engine.decisions import GoalkeeperDecisionMaker
 from engine.events import EventLog, EventType
 from engine.loader import load_setup
 from engine.match import MatchEngine, Renderer, initial_state
+from engine.outfield import OutfieldDecisionMaker
 from engine.physics import Physics
 from engine.pitch import Pitch
-from engine.player import Attributes, Mental, Physical, Technical
 from engine.possession import PossessionTracker
 from engine.referee import Referee
 from engine.resolvers import ActionResolver
@@ -93,17 +93,20 @@ def sprint_demo(renderer: Renderer, shuttles: int) -> None:
         renderer.on_tick(state)
 
 
-class _KicksItOut(PlaceholderDecisionMaker):
+_KICK_OUT_CHANCE = 0.12  # per tick
+
+
+class _KicksItOut(OutfieldDecisionMaker):
     """Plays normally, except that the carrier aims over each line in turn."""
 
     def __init__(self) -> None:
-        super().__init__(Physics(AttributeModel()))
+        attributes = AttributeModel()
+        super().__init__(attributes, Physics(attributes))
         self._lines = cycle(("touchline", "own goal line", "their goal line"))
 
     def decide(self, p: PlayerInMatch, state: MatchState, rng: SeededRng) -> Action:
-        action = super().decide(p, state, rng)
-        if p is not state.ball_owner or not isinstance(action, Pass):
-            return action
+        if p is not state.ball_owner or rng.random() > _KICK_OUT_CHANCE:
+            return super().decide(p, state, rng)
         line = next(self._lines)
         forward = state.attacking_direction[p.team]
         if line == "touchline":
@@ -111,7 +114,7 @@ class _KicksItOut(PlaceholderDecisionMaker):
         else:
             end = forward if line == "their goal line" else -forward
             aim = Vec2(end * BEYOND_GOAL_LINE, WIDE_OF_GOAL)
-        nobody = replace(action.receiver, position=aim, velocity=ZERO2)
+        nobody = replace(p, position=aim, velocity=ZERO2)
         return Pass(nobody, Delivery.GROUND)
 
 
@@ -182,12 +185,12 @@ def _add_runners(state: MatchState) -> list:
     home = next(iter(state.teams))
     for lane, (p, stamina) in enumerate(zip(runners, SHUTTLE_STAMINA)):
         same = SHUTTLE_ATTRIBUTE
-        physical = Physical(same, same, same, stamina, same)
+        physical = replace(p.player.attributes.physical, pace=same, acceleration=same, agility=same, stamina=stamina, natural_fitness=same)
         p.player = replace(
             p.player,
             name=f"Stamina {stamina}",
             match_fitness=1.0,
-            attributes=Attributes(Technical(same, same, same), Mental(same), physical),
+            attributes=replace(p.player.attributes, physical=physical),
         )
         p.team = home
         p.position, p.velocity = Vec2(SHUTTLE_ENDS[0], (1 - lane) * SHUTTLE_LANE_GAP), ZERO2

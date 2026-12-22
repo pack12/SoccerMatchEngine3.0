@@ -7,7 +7,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from engine.actions import BodyPart, PassType
-from engine.events import EventLog, EventType, GoalOutcome, PassOutcome, ShotOutcome
+from engine.events import (
+    DuelOutcome,
+    EventLog,
+    EventType,
+    GoalOutcome,
+    PassOutcome,
+    ShotOutcome,
+)
 from engine.keeper import SaveOutcome
 from engine.setup import MatchSetup, Team
 from engine.state import RestartType
@@ -21,6 +28,9 @@ class TeamStats:
     passes: int = 0
     passes_completed: int = 0
     interceptions: int = 0
+    long_passes: int = 0
+    tackles_won: int = 0
+    tackles_lost: int = 0
     goals: int = 0
     shots: int = 0
     shots_on_target: int = 0
@@ -59,7 +69,7 @@ class MatchStats:
                 EventType.KICK_OFF,
                 EventType.RESTART,
                 EventType.INTERCEPTION,
-            )
+            ) or event.outcome is DuelOutcome.DEFENDER_WINS_BALL
             caught = event.type is EventType.SHOT and event.reason == SaveOutcome.CAUGHT.value
             stops = event.type in (
                 EventType.PERIOD_END,
@@ -80,7 +90,12 @@ class MatchStats:
             if event.type is EventType.PASS:
                 teams[team].passes += 1
                 teams[team].passes_completed += event.outcome is PassOutcome.COMPLETE
+                teams[team].long_passes += event.pass_type is PassType.LONG
                 teams[team].crosses += event.pass_type is PassType.CROSS
+            elif event.type is EventType.TACKLE:
+                lost = event.outcome is DuelOutcome.ATTACKER_WINS
+                teams[team].tackles_lost += lost
+                teams[team].tackles_won += not lost
             elif event.type is EventType.INTERCEPTION:
                 # Without a passer it's a loose ball recovered, not an interception.
                 teams[team].interceptions += event.target_id is not None

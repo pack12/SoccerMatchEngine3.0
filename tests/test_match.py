@@ -116,6 +116,8 @@ def test_a_match_looks_like_football(match):
         assert 300 < stats.passes < 1000
         assert 0.7 < stats.pass_completion < 0.95
         assert 0.3 < result.stats.possession(team) < 0.7
+    passes = sum(t.passes for t in result.stats.teams.values())
+    assert sum(t.long_passes for t in result.stats.teams.values()) < 0.25 * passes
     total = sum(result.stats.possession(t) for t in (setup.home, setup.away))
     assert total == pytest.approx(1)
 

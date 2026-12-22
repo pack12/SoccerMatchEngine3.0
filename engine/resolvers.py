@@ -9,18 +9,30 @@ from engine import constants as c
 from engine.actions import (
     Action,
     BodyPart,
+    Clear,
     Cross,
     Delivery,
+    Dribble,
+    DribbleMove,
     Header,
     HeaderKind,
     Pass,
     PassType,
     Shoot,
     ShotTechnique,
+    Tackle,
+    TackleKind,
 )
 from engine.attributes import AttributeModel
 from engine.contests import ContestResolver, closest_on
-from engine.events import EventLog, EventType, MatchEvent, PassOutcome, ShotOutcome
+from engine.events import (
+    DuelOutcome,
+    EventLog,
+    EventType,
+    MatchEvent,
+    PassOutcome,
+    ShotOutcome,
+)
 from engine.keeper import KeeperResolver, SaveOutcome
 from engine.kicks import KickOutcome, KickResolver
 from engine.physics import Physics
@@ -74,6 +86,7 @@ class ActionResolver:
         log: EventLog,
         pitch: Pitch = Pitch(),
     ) -> None:
+        self._attributes = attributes
         self._kicks = KickResolver(attributes, physics)
         self._contests = ContestResolver(attributes, referee, pitch)
         self._keepers = KeeperResolver(attributes)
@@ -96,12 +109,12 @@ class ActionResolver:
         """
         restart = state.restart
         may_kick = p is state.ball_owner or (restart is not None and p is restart.taker)
-        if not may_kick or not isinstance(action, (Pass, Cross, Shoot)):
+        if not may_kick or not isinstance(action, (Pass, Cross, Shoot, Clear)):
             return
         is_throw = restart is not None and restart.type is RestartType.THROW_IN
         if isinstance(action, Shoot):
             self._start_shot(p, state, BodyPart.FOOT, action.technique, state.tick)
-        else:
+        elif not isinstance(action, Clear):
             self._pass = _PassInFlight(
                 passer=p,
                 receiver=action.receiver if isinstance(action, Pass) else None,
@@ -219,6 +232,12 @@ class ActionResolver:
             self._kicks.head(p.intent, p, state, rng)
             self._referee.on_ball_played(p, PlayType.HEADER, state)
             return True
+        if isinstance(p.intent, Clear):
+            ball.position = point
+            self._receive(p, state)
+            self._kicks.execute(p.intent, p, state, rng)
+            self._referee.on_ball_played(p, PlayType.DELIBERATE_KICK, state)
+            return True
         if isinstance(p.intent, Shoot):
             ball.position = point
             outcome = self._kicks.execute(p.intent, p, state, rng)
@@ -229,11 +248,67 @@ class ActionResolver:
             self._start_shot(p, state, BodyPart.FOOT, p.intent.technique, state.tick + 1)
             self._referee.on_ball_played(p, PlayType.DELIBERATE_KICK, state)
             return True
-        if self._contests.resolve_touch(p, ball.velocity.length(), rng, is_aerial):
+        pressure = self._attributes.pressure_on(p, state)
+        speed = ball.velocity.length()
+        if self._contests.resolve_touch(p, speed, rng, is_aerial, pressure):
             self._take_control(p, state)
         else:
             self._miscontrol(p, point, state, rng)
         return True
+
+    # Tackles and take-ons
+
+    def resolve_duel(self, state: MatchState, rng: SeededRng) -> None:
+        """At most one duel per tick, for the ball at the carrier's feet."""
+        carrier = state.ball_owner
+        if state.status is not PlayStatus.IN_PLAY or carrier is None:
+            return
+        if self._contests.can_use_hands(carrier, state) or not carrier.can_act(state.tick):
+            return
+        move = carrier.intent.move if isinstance(carrier.intent, Dribble) else DribbleMove.CARRY
+        takes_on = move is not DribbleMove.CARRY
+        heading = carrier.velocity
+        challengers = []
+        for o in state.teams[state.opponent(carrier.team)].on_pitch:
+            if not o.can_act(state.tick):
+                continue
+            distance = o.position.distance_to(carrier.position)
+            tackles = isinstance(o.intent, Tackle) and distance <= c.TACKLE_REACH
+            in_the_way = heading.dot(o.position - carrier.position) > 0
+            runs_into = in_the_way and distance <= c.BODY_BLOCK_REACH
+            if tackles or runs_into or (takes_on and distance <= c.TAKE_ON_REACH):
+                challengers.append((distance, o.player.id, o))
+        if not challengers:
+            return
+        defender = min(challengers)[2]
+        outcome = self._contests.resolve_duel(carrier, defender, rng)
+        self._log_event(
+            state,
+            EventType.TACKLE,
+            defender,
+            target_id=carrier.player.id,
+            outcome=outcome,
+            position=carrier.position,
+        )
+        slides = isinstance(defender.intent, Tackle) and (
+            defender.intent.kind is TackleKind.SLIDING
+        )
+        if outcome is DuelOutcome.ATTACKER_WINS:
+            ticks = c.BEATEN_DEFENDER_TICKS
+            ticks += c.SKILL_MOVE_EXTRA_TICKS if move is DribbleMove.SKILL_MOVE else 0
+            ticks += c.SLIDING_EXTRA_TICKS if slides else 0
+            defender.recovering_until = state.tick + ticks
+            return
+        carrier.recovering_until = state.tick + c.DISPOSSESSED_TICKS
+        if outcome is DuelOutcome.DEFENDER_WINS_BALL:
+            self._possessions.on_possession_change(
+                state, defender.team, cause=EventType.TACKLE.value
+            )
+            self._give_ball(defender, state)
+            return
+        state.ball_owner = None
+        angle = 2 * math.pi * rng.random()
+        self._deflect(defender, state.ball.position, _heading(angle, c.LOOSE_BALL_SPEED), state)
 
     def _resolve_shot(
         self,
@@ -319,10 +394,16 @@ class ActionResolver:
         return abs(y) < c.GOAL_WIDTH / 2 + margin and z < c.GOAL_HEIGHT + margin
 
     def _passing_team(self, state: MatchState) -> Team | None:
-        """The team whose pass is still travelling as it was kicked, with no touch since."""
-        if self._pass is None or state.ball.last_play_type is PlayType.DEFLECTION:
+        """The team whose kick is still travelling as it was struck, with no touch since.
+
+        A clearance has no receiver, so once it slows down it's a loose ball for anyone.
+        """
+        ball = state.ball
+        if ball.last_play_type is PlayType.DEFLECTION or ball.last_touched_by is None:
             return None
-        return self._pass.passer.team
+        if self._pass is not None or ball.velocity.length() > c.LOOSE_KICK_SPEED:
+            return ball.last_touched_by.team
+        return None
 
     @staticmethod
     def _is_back_pass(gk: PlayerInMatch, state: MatchState) -> bool:

@@ -6,7 +6,7 @@ import math
 from enum import Enum
 
 from engine import constants as c
-from engine.actions import Cross, Header, HeaderKind, Pass, Shoot, ShotTechnique
+from engine.actions import Clear, Cross, Header, HeaderKind, Pass, Shoot, ShotTechnique
 from engine.attributes import AttributeModel
 from engine.physics import Physics
 from engine.rng import SeededRng
@@ -33,18 +33,28 @@ class KickResolver:
         self._physics = physics
 
     def execute(
-        self, kick: Pass | Cross | Shoot, p: PlayerInMatch, state: MatchState, rng: SeededRng
+        self, kick: Pass | Cross | Shoot | Clear, p: PlayerInMatch, state: MatchState, rng: SeededRng
     ) -> KickOutcome:
         """Strike the ball, with an error that depends on the player and the difficulty."""
         p.recovering_until = state.tick + c.KICK_RECOVERY_TICKS
         if isinstance(kick, Shoot):
             return self._shoot(kick, p, state, rng)
         start = state.ball.position
+        if isinstance(kick, Clear):
+            state.ball.velocity = _turned(
+                _lofted(kick.target - start.ground(), c.CLEAR_SPEED, c.CLEAR_ELEVATION),
+                rng.gauss(0.0, c.CLEAR_ANGLE_ERROR),
+                0.0,
+            )
+            state.ball_owner = None
+            return KickOutcome.CLEAN
         if isinstance(kick, Cross):
             aim, skill = kick.target_zone, self._attributes.crossing(p)
         else:
-            aim, skill = self._aim(kick.receiver, start), self._attributes.passing(p)
-        target = self._with_error(skill, start.ground(), aim, rng)
+            aim = kick.target or self._aim(kick.receiver, start)
+            skill = self._attributes.passing(p)
+        spread = self._attributes.error_spread(skill) * self._pressure_error(p, state)
+        target = self._with_error(spread, start.ground(), aim, rng)
         state.ball.velocity = self._physics.solve_launch(
             start, Vec3(target.x, target.y, 0.0), kick.delivery
         )
@@ -71,9 +81,7 @@ class KickResolver:
             velocity = self._physics.solve_strike(ball.position, header.target, c.HEADER_SPEED)
         else:
             gap = header.target.ground() - ball.position.ground()
-            flat = c.CLEARANCE_SPEED * math.cos(c.CLEARANCE_ELEVATION) / max(0.1, gap.length())
-            up = c.CLEARANCE_SPEED * math.sin(c.CLEARANCE_ELEVATION)
-            velocity = Vec3(gap.x * flat, gap.y * flat, up)
+            velocity = _lofted(gap, c.CLEARANCE_SPEED, c.CLEARANCE_ELEVATION)
         ball.velocity = _turned(
             velocity,
             rng.gauss(0.0, c.HEADER_ANGLE_ERROR * spread),
@@ -87,6 +95,7 @@ class KickResolver:
         ball = state.ball
         difficulty = self.strike_difficulty(p, ball, shoot)
         spread = self._attributes.error_spread(self._attributes.finishing(p)) * difficulty
+        spread *= self._pressure_error(p, state)
         # One roll decides the outcome, so every shot uses the same number of random draws.
         roll = rng.random()
         air_shot = c.AIR_SHOT_CHANCE * (difficulty - 1) * spread
@@ -116,11 +125,19 @@ class KickResolver:
         seconds = start.ground().distance_to(receiver.position) / c.PASS_LEAD_SPEED
         return receiver.position + receiver.velocity * seconds
 
-    def _with_error(self, skill: float, start: Vec2, target: Vec2, rng: SeededRng) -> Vec2:
-        spread = self._attributes.error_spread(skill)
+    def _pressure_error(self, p: PlayerInMatch, state: MatchState) -> float:
+        return 1 + c.PRESSURE_KICK_ERROR * self._attributes.pressure_on(p, state)
+
+    @staticmethod
+    def _with_error(spread: float, start: Vec2, target: Vec2, rng: SeededRng) -> Vec2:
         turn = rng.gauss(0.0, c.PASS_ANGLE_ERROR * spread)
         stretch = max(0.1, 1 + rng.gauss(0.0, c.PASS_LENGTH_ERROR * spread))
         return start + _rotated((target - start) * stretch, turn)
+
+
+def _lofted(gap: Vec2, speed: float, elevation: float) -> Vec3:
+    flat = speed * math.cos(elevation) / max(0.1, gap.length())
+    return Vec3(gap.x * flat, gap.y * flat, speed * math.sin(elevation))
 
 
 def _turned(velocity: Vec3, sideways: float, upward: float) -> Vec3:

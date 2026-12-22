@@ -96,4 +96,4 @@ def test_half_time_never_lifts_condition_above_match_fitness():
 @pytest.mark.parametrize("value", [0, 21])
 def test_attributes_must_be_on_the_1_to_20_scale(value):
     with pytest.raises(ValueError, match="pace must be 1-20"):
-        Physical(value, 10, 10, 10, 10, 10, 10)
+        Physical(value, 10, 10, 10, 10, 10, 10, 10)
