@@ -4,7 +4,7 @@ A Football Manager–style soccer match simulation engine in Python. Players are
 
 ## The spec
 
-`docs/match-engine-design.md` is the spec (currently v24). Read the relevant section before working on any part of the engine.
+`docs/match-engine-design.md` is the spec (currently v25). Read the relevant section before working on any part of the engine.
 
 - Class names, fields and relationships come from its diagrams. Don't invent parallel structures.
 - Every number in it (weights, curves, thresholds) is a **placeholder** to be tuned during calibration. Put them in named constants or config, never inline magic numbers.
@@ -54,15 +54,24 @@ docs/     the design spec
 
 ### Milestones
 
-1. Core: `Vec2`/`Vec3`, `MatchState`, `TeamInMatch`, fixed tick loop, `SeededRng`, `MatchClock` and periods, `Lineup.validate()`, players walking to formation spots, event log, determinism test, minimal Pygame viewer.
-2. Movement and ball physics: steering, ball height, bounce, drag, `contactWindow`, `solveLaunch`, `ConditionModel` with sprint energy.
-3. Possession basics: passing, interceptions, `ContestResolver`, `Referee` out of play and restarts (throw-ins, goal kicks, corners).
-4. Shooting, keepers and goals: `KickResolver`, `KeeperResolver`, `XgModel`, kick-offs, offside.
-5. Decisions: utility scoring, `TeamCoordinator`, `SpaceEvaluator`, `PitchControl`, `ThreatModel`, pressing.
+1. Core: `Vec2`/`Vec3`, `MatchState`, `TeamInMatch`, fixed tick loop, `SeededRng`, `MatchClock` and periods, `Lineup.validate()`, players walking to formation spots (first version of `Formation`), event log, determinism test, minimal Pygame viewer, seconds per match reported from here on.
+2. Movement and ball physics: steering, ball height, bounce, drag, `contactWindow`, `solveLaunch`, `ConditionModel` with sprint energy, first version of `AttributeModel`.
+3. Possession basics: passing, interceptions, `ContestResolver`, `Referee` out of play and restarts (throw-ins, goal kicks, corners), first kick-off, basic `PossessionTracker`. A throwaway `DecisionMaker` drives matches until milestone 5.
+4. Shooting, keepers and goals: `KickResolver`, `KeeperResolver`, `XgModel`, kick-offs after goals, offside, small batch runner in `tools/`.
+5. Decisions, using neutral `EffectiveSettings` until milestone 6:
+   - 5a on the ball: utility scoring, `PitchControl`, `ThreatModel`.
+   - 5b off the ball: `SpaceEvaluator`, runs.
+   - 5c team: `TeamCoordinator`, pressing.
 6. Tactics, roles, instructions and attributes: `Formation`, `Role` from `roles.yaml`, `InstructionResolver`, `AttributeModel`.
-7. Fatigue, fouls, cards, injuries, substitutions, `ManagerAI`, `MatchContext`.
-8. Set pieces, transitions and counter-attacks, keeper distribution, penalties and shootouts, handball.
-9. Calibration: `tools/` batch runner for 1,000+ headless matches compared with the spec's calibration targets.
+7. Match events and management:
+   - 7a fouls, cards, `MatchContext` (a penalty is a plain shot until 8c).
+   - 7b fatigue, lapses, injuries.
+   - 7c substitutions, `ManagerAI`.
+8. Special situations:
+   - 8a set pieces.
+   - 8b transitions, counter-attacks, keeper distribution.
+   - 8c penalties and shootouts, handball.
+9. Calibration: full `tools/` batch runner for 1,000+ headless matches compared with the spec's calibration targets.
 
 ### Ownership
 
