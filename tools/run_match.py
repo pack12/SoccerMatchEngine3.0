@@ -37,6 +37,8 @@ def main() -> None:
         ("xG", [f"{t.xg:.2f}" for t in teams]),
         ("Passes", [t.passes for t in teams]),
         ("Pass completion", [f"{t.pass_completion:.0%}" for t in teams]),
+        ("Long passes", [t.long_passes for t in teams]),
+        ("Tackles won", [t.tackles_won for t in teams]),
         ("Interceptions", [t.interceptions for t in teams]),
         ("Crosses", [t.crosses for t in teams]),
         ("Aerials won", [t.aerial_duels_won for t in teams]),
