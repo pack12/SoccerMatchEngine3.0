@@ -18,6 +18,7 @@ from engine.actions import (
     HeaderKind,
     Pass,
     PassType,
+    Press,
     Shoot,
     ShotTechnique,
     Tackle,
@@ -97,6 +98,8 @@ class ActionResolver:
         self._log = log
         self._pass: _PassInFlight | None = None
         self._shot: _ShotInFlight | None = None
+        self._pressed_carrier: PlayerInMatch | None = None
+        self._pressing: set[int] = set()  # everyone who has pressed him so far
 
     # Kicks by a player who has the ball
 
@@ -107,6 +110,9 @@ class ActionResolver:
 
         A Header, or a Shoot by someone without the ball, waits until the ball reaches him.
         """
+        if isinstance(action, Press):
+            self._note_pressure(action, p, state)
+            return
         restart = state.restart
         may_kick = p is state.ball_owner or (restart is not None and p is restart.taker)
         if not may_kick or not isinstance(action, (Pass, Cross, Shoot, Clear)):
@@ -126,6 +132,22 @@ class ActionResolver:
         self._referee.on_ball_played(
             p, PlayType.THROW_IN if is_throw else PlayType.DELIBERATE_KICK, state
         )
+
+    def _note_pressure(self, press: Press, p: PlayerInMatch, state: MatchState) -> None:
+        """Log the start of each player's press on each carrier, once he's close."""
+        if state.ball_owner is not self._pressed_carrier:
+            self._pressed_carrier = state.ball_owner
+            self._pressing.clear()
+        close = p.position.distance_to(press.target.position) <= c.PRESSURE_RADIUS
+        if press.target is state.ball_owner and close and p.player.id not in self._pressing:
+            self._pressing.add(p.player.id)
+            self._log_event(
+                state,
+                EventType.PRESSURE,
+                p,
+                target_id=press.target.player.id,
+                position=p.position,
+            )
 
     # A free ball
 

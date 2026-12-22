@@ -1,4 +1,4 @@
-# Soccer match engine design (v30)
+# Soccer match engine design (v31)
 
 > **Purpose:** The match engine takes two teams, their lineups, their tactics and a seed. It simulates 90 minutes tick by tick, with players deciding and moving and the ball following physics. It produces a result, stats and an event log, and a renderer can watch it live.
 
@@ -48,7 +48,8 @@
 | v27 | Milestone 3 build | `RESTART` event; `PASS` logged once its outcome is known; `GROUND` delivery and `Pass.delivery`; a touch partway through a tick takes effect at that point; `MatchState.tick` and `Restart.taker`; the clock waits for each half's kick-off; `Physics.predictPath` |
 | v28 | Milestone 4 build | `ShotOutcome`, with `SHOT` logged once it's known; `SaveOutcome` returned by `KeeperResolver`; own goals; `weakFoot` on the 1-20 scale; a deflection doesn't cancel offside |
 | v29 | Milestone 5a build | `Clear` action; Marking in `Technical`; `ActionType` as a list of scoring categories; when duels happen within a tick; `Pass.target` for balls into space |
-| v30 | Milestone 5b build | `MakeRun.intensity`; when players look for space; avoiding teammates' spots until `TeamCoordinator` reserves zones; a neutral freedom radius until roles |
+| v30 | Milestone 5b build | `MakeRun.intensity`; when players look for space; avoiding teammates' spots until `TeamCoordinator` exists; a neutral freedom radius until roles |
+| v31 | Milestone 5c build | Neutral `Tactic` defaults; `Zone`; when `PRESSURE` is logged; how often jobs are assigned; `TeamInMatch.assignments`; `Jockey` and `Retreat` carry the spot to hold; zones are reserved through each player's current target; `MatchEvent.minute`; `desiredVelocity` takes the ball, so a player about to receive it adjusts his run to meet it |
 
 ---
 
@@ -372,6 +373,7 @@ class TeamInMatch {
   +subsUsed: int
   +windowsUsed: int
   +transition: TransitionState?
+  +assignments: Assignments
   +activeCount() int
 }
 class OffsideSnapshot {
@@ -394,6 +396,7 @@ class EventLog {
 }
 class MatchEvent {
   +tick: int
+  +minute: int
   +type: EventType
   +playerId
   +targetId
@@ -738,6 +741,7 @@ class Dribble {
   +move: DribbleMove
 }
 class Jockey {
+  +spot: Vec2
   +showSide
 }
 class Tackle {
@@ -764,7 +768,7 @@ class Press {
   +approachSide: Side
 }
 class Retreat {
-  +depth: float
+  +spot: Vec2
 }
 class BoxOut {
   +opponent: PlayerInMatch
@@ -934,7 +938,7 @@ class ShotFeatures {
   +ballHeight: float
 }
 class Steering {
-  +desiredVelocity(p) Vec2
+  +desiredVelocity(p, ball) Vec2
   +timeToReach(p, point) float
   -pursueAngled(p, target, side) Vec2
 }
@@ -1340,6 +1344,10 @@ class TeamCoordinator {
   -pickPresser(team, state) PlayerInMatch
   -setLineHeight(team, state) float
   -pickAerialChallenger(team, window, state)
+}
+class Zone {
+  +centre: Vec2
+  +radius: float
 }
 class Assignments {
   +pressActive: bool
@@ -2588,6 +2596,10 @@ FULL_TIME --> [*] : build MatchResult
 **Duels:** after movement and touches, the nearest defender who is tackling within reach contests the ball with the carrier. A carrier taking someone on, or running into an opponent in his way, also starts a duel; a keeper can win one at an attacker's feet. There is at most one duel per carrier per tick, and none while a keeper holds the ball in his hands.
 
 **Looking for space:** a player without the ball thinks about where to go about once a second, staggered by player id so they don't all think on the same tick, and at once when possession changes. In between he keeps to his run or spot. He never picks a spot close to where a teammate is already heading.
+
+**Assigning jobs:** the ball chaser, presser, cover and aerial jobs are assigned every tick. Marking and rest defence are assigned twice a second, and at once when possession changes. A `PRESSURE` event is logged once each time a player starts pressing a carrier.
+
+**Neutral tactic (until milestone 6):** mid block, zonal marking, medium pressing with every trigger on, and three players in rest defence.
 
 **Logging passes and restarts:** a `PASS` event is logged once the pass is completed, intercepted or out, with the position it was kicked from. Kick-offs log `KICK_OFF`; every other restart logs `RESTART` with its type in `fromSetPiece` and its taker, when it's taken. The clock starts each half at its kick-off, not while players walk into position.
 

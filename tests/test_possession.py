@@ -3,7 +3,7 @@
 import pytest
 
 from engine import constants as c
-from engine.actions import Delivery, Pass, PassType
+from engine.actions import BodyPart, Control, Delivery, Pass, PassType
 from engine.attributes import AttributeModel
 from engine.events import EventLog, EventType, PassOutcome
 from engine.physics import Physics
@@ -13,6 +13,7 @@ from engine.referee import Referee
 from engine.resolvers import ActionResolver, KickResolver
 from engine.rng import SeededRng
 from engine.state import Ball, PlayStatus, PlayType
+from engine.steering import Steering
 from engine.tactic import Phase
 from engine.vec import Vec2, Vec3
 from helpers import make_player, make_state
@@ -223,3 +224,23 @@ def test_the_ball_moves_with_its_owner():
     world.state.ball_owner.velocity = world.state.ball_owner.desired_velocity = Vec2(4, 0)
     PHYSICS.step(world.state, c.TICK_SECONDS)
     assert world.state.ball.position == Vec3(1, 0, 0)
+
+
+@pytest.mark.parametrize("running", [Vec2(3, 0), Vec2(-3, 0), Vec2(0, 3)])
+def test_a_moving_receiver_adjusts_his_run_instead_of_passing_the_ball(running):
+    """The pass goes just behind him, so at the same speed he'd run past it."""
+    behind = running * (-0.4 / running.length())
+    across = Vec2(-running.y, running.x) * (1 / running.length())
+    receiver = at(0, 0, player_id=2)
+    receiver.velocity = running
+    world = World([at(-20, 20), receiver])
+    start = behind - across * 2.5
+    world.state.ball_owner = None
+    world.state.ball.position = Vec3(start.x, start.y, 0)
+    world.state.ball.velocity = Vec3(across.x * 12, across.y * 12, 0)
+    receiver.intent = Control(BodyPart.FOOT)
+    receiver.desired_velocity = Steering(ATTRIBUTES).desired_velocity(
+        receiver, world.state.ball
+    )
+    world.run(1)
+    assert world.state.ball.last_touched_by is receiver

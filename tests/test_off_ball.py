@@ -7,6 +7,7 @@ import pytest
 from engine import constants as c
 from engine.actions import Intensity, MakeRun, MoveTo, RunType
 from engine.attributes import AttributeModel
+from engine.coordinator import TeamCoordinator
 from engine.loader import load_setup
 from engine.match import MatchEngine
 from engine.off_ball import OffBallDecisions
@@ -33,7 +34,8 @@ LEFT_BACK, HOLDER, RIGHT_MID, LEFT_MID, STRIKER = 4, 5, 6, 7, 10
 
 
 def brain():
-    return OffBallDecisions(ATTRIBUTES, PHYSICS, ThreatModel(), CONTROL, Pitch())
+    coordinator = TeamCoordinator(ATTRIBUTES, PHYSICS, CONTROL)
+    return OffBallDecisions(ATTRIBUTES, coordinator, ThreatModel(), CONTROL, Pitch())
 
 
 def playing(slot, x, y=0.0, player_id=2, **attributes):

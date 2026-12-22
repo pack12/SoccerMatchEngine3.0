@@ -23,6 +23,28 @@ class Position(Enum):
     ST = "ST"
 
 
+class DefensiveBlock(Enum):
+    """How far up the pitch a team starts pressing."""
+
+    LOW = "LOW"
+    MID = "MID"
+    HIGH = "HIGH"
+
+
+class PressTrigger(Enum):
+    BACK_TO_GOAL = "BACK_TO_GOAL"
+    POOR_TOUCH = "POOR_TOUCH"
+    TOUCHLINE = "TOUCHLINE"
+    BACK_PASS = "BACK_PASS"
+    SLOW_PASS = "SLOW_PASS"
+
+
+class MarkingScheme(Enum):
+    """MAN and MIXED join in milestone 6."""
+
+    ZONAL = "ZONAL"
+
+
 class Phase(Enum):
     """TRANSITION joins in milestone 8b."""
 
@@ -53,6 +75,16 @@ class Formation:
 class Tactic:
     in_possession_shape: Formation
     out_of_possession_shape: Formation
+    # Neutral until milestone 6 gives teams their own tactics.
+    compactness: float = 0.9  # scales the distances between lines when defending
+    defensive_line: float = 0.0  # metres higher (or lower) than usual
+    ball_shift_x: float = 0.5  # share of the ball's movement the attacking shape follows
+    ball_shift_y: float = 0.35  # the same across the pitch, when defending
+    line_of_engagement: DefensiveBlock = DefensiveBlock.MID
+    pressing_intensity: float = 0.5  # 0 to 1
+    press_triggers: frozenset[PressTrigger] = frozenset(PressTrigger)
+    rest_defence: int = 3  # players who stay behind the ball
+    marking_scheme: MarkingScheme = MarkingScheme.ZONAL
 
     def anchor_for(self, p: PlayerInMatch, state: MatchState) -> Vec2:
         """Anchor pipeline: base spot for the phase, then flip for attacking direction.

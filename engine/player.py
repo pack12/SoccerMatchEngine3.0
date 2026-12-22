@@ -46,6 +46,7 @@ class Mental(_AttributeGroup):
     composure: int
     flair: int
     off_the_ball: int
+    positioning: int
     work_rate: int
     teamwork: int
 

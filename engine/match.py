@@ -10,11 +10,13 @@ from engine import constants as c
 from engine.attributes import AttributeModel
 from engine.clock import NEXT_PERIOD, MatchClock, Period
 from engine.condition import ConditionModel
+from engine.coordinator import TeamCoordinator
 from engine.decisions import DecisionMaker
 from engine.events import EventLog, EventType, MatchEvent
 from engine.outfield import OutfieldDecisionMaker
 from engine.physics import Physics
 from engine.pitch import Pitch
+from engine.pitch_control import PitchControl
 from engine.possession import PossessionTracker
 from engine.referee import Referee
 from engine.resolvers import ActionResolver
@@ -65,10 +67,16 @@ class MatchEngine:
         self._actions = ActionResolver(
             attributes, self._physics, self._referee, self._possessions, self._log, pitch
         )
-        self._decisions = decisions or OutfieldDecisionMaker(attributes, self._physics)
+        self._coordinator = TeamCoordinator(
+            attributes, self._physics, PitchControl(self._steering), pitch
+        )
+        self._decisions = decisions or OutfieldDecisionMaker(
+            attributes, self._physics, pitch, self._coordinator
+        )
         self._renderers = tuple(renderers)
         kick_off_team = self._referee.coin_toss(setup.home, setup.away, self._rng)
         self._state = initial_state(setup, kick_off_team, pitch)
+        self._log.clock = self._state.clock
 
     def simulate(self) -> MatchResult:
         clock = self._state.clock
@@ -88,6 +96,8 @@ class MatchEngine:
         players = state.players()
         if state.status is PlayStatus.DEAD_BALL:
             self._referee.update_restart(state)
+        for team in state.teams:
+            self._coordinator.assign(team, state)
         for p in players:
             if p.can_act(state.tick):
                 p.intent = self._decisions.decide(p, state, self._rng)
@@ -99,7 +109,7 @@ class MatchEngine:
 
         starts = {p.player.id: p.position for p in players}
         for p in players:
-            p.desired_velocity = self._steering.desired_velocity(p)
+            p.desired_velocity = self._steering.desired_velocity(p, state.ball)
         path = self._physics.step(state, c.TICK_SECONDS)
         self._actions.settle_ball(state, path, starts, self._rng)
         self._actions.resolve_duel(state, self._rng)
