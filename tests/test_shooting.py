@@ -91,6 +91,23 @@ def test_a_shot_can_be_caught_parried_into_play_or_parried_for_a_corner():
     assert seen["corner"].state.restart.team is seen["corner"].home
 
 
+def test_a_keeper_dives_to_the_ball_he_saves():
+    moved = []
+    for seed in range(60):
+        world = World([at(38)], [keeper()], seed)
+        shot = Shoot(GOAL, ShotTechnique.STANDARD, Foot.RIGHT)
+        world.actions.dispatch(shot, world.state.ball_owner, world.state, world.rng)
+        gk = world.state.players()[1]
+        start = gk.position
+        while world.state.tick < 12 and world.state.ball.last_touched_by is not gk:
+            world.run(1)
+        if world.state.ball.last_touched_by is gk:
+            assert gk.position == world.state.ball.position.ground()
+            moved.append(gk.position.distance_to(start))
+    assert len(moved) > 10
+    assert 1 < max(moved) <= c.KEEPER_MAX_REACH
+
+
 def test_better_keepers_save_more_and_better_finishers_score_more():
     def goals(**scene):
         return outcome_counts(**scene)[ShotOutcome.GOAL]

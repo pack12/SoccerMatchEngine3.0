@@ -30,7 +30,7 @@ from engine.referee import Referee
 from engine.rng import SeededRng
 from engine.setup import Team
 from engine.state import MatchState, PlayerInMatch, PlayStatus, PlayType, RestartType
-from engine.vec import ZERO3, Vec2, Vec3
+from engine.vec import ZERO2, ZERO3, Vec2, Vec3
 from engine.xg import ShotFeatures, XgModel
 
 
@@ -297,12 +297,14 @@ class ActionResolver:
             return False
         shot.is_live = False
         shot.outcome, shot.reason = ShotOutcome.SAVED, save.value
+        dived_to = math.copysign(1.0, ball.y - gk.position.y)
+        gk.position, gk.velocity = ball.ground(), ZERO2  # the dive took him to the ball
         if save is SaveOutcome.CAUGHT:
             self._finish_shot(state, ShotOutcome.SAVED)
             self._possessions.on_possession_change(state, gk.team, cause=save.value)
             self._give_ball(gk, state)
         else:
-            self._parry(gk, ball, state, rng)
+            self._parry(gk, ball, dived_to, state, rng)
         return True
 
     def _is_on_target(self, ball: Vec3, velocity: Vec3) -> bool:
@@ -407,10 +409,11 @@ class ActionResolver:
         self._deflect(p, point, _heading(angle, speed), state)
         p.recovering_until = state.tick + c.BEATEN_RECOVERY_TICKS
 
-    def _parry(self, gk: PlayerInMatch, point: Vec3, state: MatchState, rng: SeededRng) -> None:
-        """Pushed to the side he dived, and never into his own goal."""
+    def _parry(
+        self, gk: PlayerInMatch, point: Vec3, side: float, state: MatchState, rng: SeededRng
+    ) -> None:
+        """Pushed on to the side he dived (+1 or -1 in y), and never into his own goal."""
         forward = state.attacking_direction[gk.team]
-        side = math.copysign(1.0, point.y - gk.position.y)
         out = c.PARRY_SPEED * rng.gauss(c.PARRY_FORWARD, c.PARRY_SPREAD)
         if out < 0:
             to_line = self._pitch.length / 2 - abs(point.x)
