@@ -35,6 +35,7 @@ from engine.actions import (
 )
 from engine.attributes import AttributeModel
 from engine.contests import control_chance, duel_chance
+from engine.coordinator import TeamCoordinator
 from engine.decisions import GoalkeeperDecisionMaker
 from engine.keeper import clamp_chance
 from engine.off_ball import OffBallDecisions
@@ -74,7 +75,11 @@ class OutfieldDecisionMaker:
     """Also passes the ball out for goalkeepers until milestone 8b."""
 
     def __init__(
-        self, attributes: AttributeModel, physics: Physics, pitch: Pitch = Pitch()
+        self,
+        attributes: AttributeModel,
+        physics: Physics,
+        pitch: Pitch = Pitch(),
+        coordinator: TeamCoordinator | None = None,
     ) -> None:
         self._attributes = attributes
         self._physics = physics
@@ -83,7 +88,10 @@ class OutfieldDecisionMaker:
         self._space = PitchControl(Steering(attributes))
         self._xg = XgModel()
         self._keeper = GoalkeeperDecisionMaker(physics, pitch)
-        self._off_ball = OffBallDecisions(attributes, physics, self._threat, self._space, pitch)
+        coordinator = coordinator or TeamCoordinator(attributes, physics, self._space, pitch)
+        self._off_ball = OffBallDecisions(
+            attributes, coordinator, self._threat, self._space, pitch
+        )
         self._carrier: PlayerInMatch | None = None
         self._carrier_since = 0
         self._next_thought = 0  # the tick at which the carrier thinks again

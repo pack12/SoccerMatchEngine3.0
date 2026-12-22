@@ -183,3 +183,25 @@ class Jockey(Action):
 
     spot: Vec2
     show_side: Side
+
+
+@dataclass(frozen=True)
+class Press(Action):
+    """Close the carrier down and try to win the ball."""
+
+    target: PlayerInMatch
+    approach_side: Side
+
+
+@dataclass(frozen=True)
+class Retreat(Action):
+    """Drop off toward his own goal and wait for help."""
+
+    spot: Vec2
+
+
+@dataclass(frozen=True)
+class BoxOut(Action):
+    """Hold an opponent off so a teammate wins the ball in the air."""
+
+    opponent: PlayerInMatch

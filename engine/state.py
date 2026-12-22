@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 from engine.actions import Action
@@ -67,12 +67,38 @@ class PlayerInMatch:
         return self.slot.formation_slot.position is Position.GK
 
 
+@dataclass(frozen=True)
+class Zone:
+    centre: Vec2
+    radius: float
+
+
+@dataclass(eq=False)
+class Assignments:
+    """Each player's job this tick (spec section 5). TeamCoordinator fills it in."""
+
+    press_active: bool = False
+    presser: PlayerInMatch | None = None
+    cover: PlayerInMatch | None = None
+    cover_spot: Vec2 | None = None
+    line_height: float | None = None  # metres past halfway, so negative in his own half
+    ball_chaser: PlayerInMatch | None = None
+    chase_spot: Vec2 | None = None
+    aerial_challenger: PlayerInMatch | None = None
+    aerial_spot: Vec2 | None = None
+    second_ball_cover: PlayerInMatch | None = None
+    rest_defenders: list[PlayerInMatch] = field(default_factory=list)
+    markers: dict[int, PlayerInMatch] = field(default_factory=dict)  # defender id to attacker
+    zones: dict[int, Zone] = field(default_factory=dict)  # by player id
+
+
 @dataclass(eq=False)
 class TeamInMatch:
     team: Team
     tactic: Tactic
     on_pitch: list[PlayerInMatch]
     bench: list[Player]
+    assignments: Assignments = field(default_factory=Assignments)
 
     def active_count(self) -> int:
         return len(self.on_pitch)

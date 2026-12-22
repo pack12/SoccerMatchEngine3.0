@@ -14,8 +14,8 @@ from dataclasses import dataclass, replace
 from engine import constants as c
 from engine.actions import Action, Intensity, MakeRun, MoveTo, RunType
 from engine.attributes import AttributeModel
-from engine.decisions import DefendingPlaceholder
-from engine.physics import Physics
+from engine.coordinator import TeamCoordinator, direction
+from engine.defending import DefendingDecisions
 from engine.pitch import Pitch
 from engine.pitch_control import PitchControl
 from engine.rng import SeededRng
@@ -52,7 +52,7 @@ class OffBallDecisions:
     def __init__(
         self,
         attributes: AttributeModel,
-        physics: Physics,
+        coordinator: TeamCoordinator,
         threat: ThreatModel,
         control: PitchControl,
         pitch: Pitch,
@@ -62,7 +62,8 @@ class OffBallDecisions:
         self._control = control
         self._pitch = pitch
         self._space = SpaceEvaluator(threat, control)
-        self._defending = DefendingPlaceholder(physics)
+        self._coordinator = coordinator
+        self._defending = DefendingDecisions(attributes, coordinator, threat, pitch)
         self._possession_seen: dict[int, Team | None] = {}
 
     def decide(self, p: PlayerInMatch, state: MatchState, rng: SeededRng) -> Action:
@@ -71,12 +72,14 @@ class OffBallDecisions:
         self._possession_seen[p.player.id] = possession
         if state.status is PlayStatus.DEAD_BALL:
             return _go_to(self.holding_spot(p, state), p)
-        to_ball = self._defending.go_to_ball(p, state, rng)
+        to_ball = self._defending.go_to_ball(p, state)
         if to_ball is not None:
             return to_ball
         if possession is not p.team:
-            return self._get_back(p, state, changed)
+            return self._defend(p, state, changed, rng)
 
+        if p in state.teams[p.team].assignments.rest_defenders:
+            return self._stay_back(p, state)
         run = self.keep_committed_run(p, state)
         if run is not None:
             return run
@@ -86,7 +89,7 @@ class OffBallDecisions:
         return self._choose(p, self.off_ball_options(p, state, rng), rng).action
 
     def holding_spot(self, p: PlayerInMatch, state: MatchState) -> Vec2:
-        return self._defending.holding_spot(p, state)
+        return self._coordinator.home_spot(p, state)
 
     # With his team in possession
 
@@ -246,17 +249,46 @@ class OffBallDecisions:
             return self._attributes.support_chance(p)
         return self._attributes.run_willingness(p)
 
+    def _stay_back(self, p: PlayerInMatch, state: MatchState) -> Action:
+        """Rest defence: behind the ball, and goal-side of any forward left up the pitch."""
+        forward = state.attacking_direction[p.team]
+        home = self.holding_spot(p, state)
+        behind_ball = state.ball.position.x * forward - c.REST_BEHIND_BALL
+        # Behind the ball, but never deeper than the defence itself would drop.
+        x = max(c.DEEPEST_LINE, min(home.x * forward, behind_ball))
+        spot = Vec2(x * forward, home.y)
+        rivals = [
+            (o.position.distance_to(spot), o.player.id, o)
+            for o in state.teams[state.opponent(p.team)].on_pitch
+            if not o.is_goalkeeper and o.position.x * forward < spot.x * forward + c.MARK_GAP
+        ]
+        if rivals:
+            distance, _, rival = min(rivals)
+            if distance < c.MARK_RANGE:
+                goal = Vec2(-forward * self._pitch.length / 2, 0.0)
+                spot = rival.position + direction(rival.position, goal) * c.MARK_GAP
+        return _go_to(spot, p)
+
     # When the other team has it
 
-    def _get_back(self, p: PlayerInMatch, state: MatchState, just_lost: bool) -> Action:
-        """Run back if the ball has gone past him, or defend as the stand-in says."""
+    def _defend(
+        self, p: PlayerInMatch, state: MatchState, just_lost: bool, rng: SeededRng
+    ) -> Action:
+        """Press or cover if that's his job, then get back, mark, or hold his place."""
+        job = self._defending.deal_with_carrier(p, state, rng)
+        if job is not None:
+            return job
         run = p.intent
         if isinstance(run, MakeRun) and run.run_type is RunType.RECOVERY:
             if p.position.distance_to(run.target) > c.RUN_ARRIVED:
                 return replace(run, target=self.holding_spot(p, state))
-        mark = self._defending.mark(p, state)
-        if mark is not None:
-            return mark
+        is_his_turn = (state.tick + p.player.id) % c.SPACE_THINK_TICKS == 0
+        if not is_his_turn and not just_lost and isinstance(p.intent, MoveTo):
+            return p.intent
+        if rng.random() < self._attributes.job_adherence(p):
+            mark = self._defending.mark(p, state, rng)
+            if mark is not None:
+                return mark
         home = self.holding_spot(p, state)
         forward = state.attacking_direction[p.team]
         caught_upfield = (p.position.x - state.ball.position.x) * forward > (

@@ -41,12 +41,17 @@ def test_the_space_overlay_draws_without_changing_the_state(viewer):
     runner.team = home
     runner.intent = MakeRun(Vec2(15, 5), RunType.OVERLAP, Intensity.SPRINT, 0)
     state.teams[home].on_pitch, state.teams[away].on_pitch = [runner], [rival]
+    jobs = state.teams[away].assignments
+    jobs.presser, jobs.line_height = rival, -20.0
+    state.team_in_possession = home
     before = everything(state)
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s))
     viewer._handle_input()
     viewer.on_tick(state)
     viewer._draw(1.0)
     assert viewer._current.space and viewer._current.players[1].run.label == "OVERLAP"
+    assert viewer._current.players[101].job == "PRESS"
+    assert viewer._current.lines == ((20.0, False),)
     assert everything(state) == before
 
 

@@ -73,6 +73,18 @@ class AttributeModel:
         """How likely he is to answer a teammate who needs help."""
         return c.SUPPORT_BASE + c.SUPPORT_PER_TEAMWORK * p.player.attributes.mental.teamwork
 
+    def positioning(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.mental.positioning
+
+    def job_adherence(self, p: PlayerInMatch) -> float:
+        """How reliably he does the job the team gives him."""
+        teamwork = p.player.attributes.mental.teamwork
+        return min(1.0, c.ADHERENCE_BASE + c.ADHERENCE_PER_TEAMWORK * teamwork)
+
+    def jump_timing_error(self, p: PlayerInMatch) -> float:
+        """Seconds early or late, one standard deviation."""
+        return c.JUMP_TIMING_ERROR * self.error_spread(self.anticipation(p))
+
     def space_temperature(self, p: PlayerInMatch) -> float:
         """How random his choice of space is. Good Off the Ball finds the best spot."""
         return c.SPACE_TEMPERATURE * self.error_spread(p.player.attributes.mental.off_the_ball)
@@ -97,7 +109,7 @@ class AttributeModel:
         return p.player.attributes.physical.strength
 
     def header_reach(self, p: PlayerInMatch) -> float:
-        """The highest ball he can head, in metres. Jump timing joins in milestone 5c."""
+        """The highest ball he can head with a perfectly timed jump, in metres."""
         jump = c.JUMP_BASE + c.JUMP_PER_POINT * p.player.attributes.physical.jumping_reach
         return p.player.height_cm / 100 * c.STANDING_REACH + jump
 

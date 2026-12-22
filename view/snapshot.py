@@ -9,7 +9,7 @@ from engine.attributes import AttributeModel
 from engine.clock import Period
 from engine.pitch import Pitch
 from engine.pitch_control import PitchControl
-from engine.state import MatchState
+from engine.state import MatchState, PlayerInMatch
 from engine.steering import Steering
 from engine.vec import Vec2, Vec3
 
@@ -31,6 +31,7 @@ class PlayerView:
     is_home: bool
     is_goalkeeper: bool
     run: RunView | None = None
+    job: str | None = None  # a defending job to show, such as pressing
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ class Snapshot:
     ball_velocity: Vec3
     restart: str | None  # what the ball is dead for
     players: dict[int, PlayerView]
+    lines: tuple[tuple[float, bool], ...] = ()  # each defensive line's x, and if it's home's
     space: dict[tuple[int, int], float] | None = None  # the home team's share of each cell
 
     @staticmethod
@@ -63,9 +65,11 @@ class Snapshot:
                     run=RunView(p.intent.target, p.intent.run_type.value)
                     if isinstance(p.intent, MakeRun)
                     else None,
+                    job=_job(p, state),
                 )
                 for p in state.players()
             },
+            lines=_defensive_lines(state),
             space=_space(state) if with_space else None,
         )
 
@@ -87,4 +91,25 @@ def cell_centre(column: int, row: int) -> Vec2:
     height = pitch.width / rows
     return Vec2(
         -pitch.length / 2 + (column + 0.5) * SPACE_CELL, -pitch.width / 2 + (row + 0.5) * height
+    )
+
+
+def _job(p: PlayerInMatch, state: MatchState) -> str | None:
+    jobs = state.teams[p.team].assignments
+    if p is jobs.presser:
+        return "PRESS"
+    if p is jobs.cover:
+        return "COVER"
+    if p is jobs.aerial_challenger:
+        return "CHALLENGE"
+    return "STAY_BACK" if p in jobs.rest_defenders else None
+
+
+def _defensive_lines(state: MatchState) -> tuple[tuple[float, bool], ...]:
+    """The line of whichever team is defending."""
+    home = next(iter(state.teams))
+    return tuple(
+        (side.assignments.line_height * state.attacking_direction[team], team is home)
+        for team, side in state.teams.items()
+        if side.assignments.line_height is not None and state.team_in_possession is not team
     )

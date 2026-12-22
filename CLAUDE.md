@@ -4,7 +4,7 @@ A Football Manager–style soccer match simulation engine in Python. Players are
 
 ## The spec
 
-`docs/match-engine-design.md` is the spec (currently v30). Read the relevant section before working on any part of the engine.
+`docs/match-engine-design.md` is the spec (currently v31). Read the relevant section before working on any part of the engine.
 
 - Class names, fields and relationships come from its diagrams. Don't invent parallel structures.
 - Every number in it (weights, curves, thresholds) is a **placeholder** to be tuned during calibration. Put them in named constants or config, never inline magic numbers.
@@ -67,6 +67,7 @@ docs/     the design spec
    - 7a fouls, cards, `MatchContext` (a penalty is a plain shot until 8c).
    - 7b fatigue, lapses, injuries.
    - 7c substitutions, `ManagerAI`.
+   - 7d key highlights in the viewer (`view/` only): pick goals, shots off the post, big chances, red cards from the event log, then replay the same seed, skipping to about 10 seconds before each one. Penalties join in 8c.
 8. Special situations:
    - 8a set pieces.
    - 8b transitions, counter-attacks, keeper distribution.

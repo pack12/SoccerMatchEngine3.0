@@ -29,6 +29,7 @@ class TeamStats:
     passes_completed: int = 0
     interceptions: int = 0
     long_passes: int = 0
+    pressures: int = 0
     tackles_won: int = 0
     tackles_lost: int = 0
     goals: int = 0
@@ -92,6 +93,8 @@ class MatchStats:
                 teams[team].passes_completed += event.outcome is PassOutcome.COMPLETE
                 teams[team].long_passes += event.pass_type is PassType.LONG
                 teams[team].crosses += event.pass_type is PassType.CROSS
+            elif event.type is EventType.PRESSURE:
+                teams[team].pressures += 1
             elif event.type is EventType.TACKLE:
                 lost = event.outcome is DuelOutcome.ATTACKER_WINS
                 teams[team].tackles_lost += lost

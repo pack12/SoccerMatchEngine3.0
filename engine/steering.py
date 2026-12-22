@@ -6,6 +6,7 @@ import math
 
 from engine import constants as c
 from engine.actions import (
+    BoxOut,
     Clear,
     Control,
     Dribble,
@@ -14,11 +15,14 @@ from engine.actions import (
     Jockey,
     MakeRun,
     MoveTo,
+    Press,
+    Retreat,
     Shoot,
+    Side,
     Tackle,
 )
 from engine.attributes import AttributeModel
-from engine.state import PlayerInMatch
+from engine.state import Ball, PlayerInMatch
 from engine.vec import ZERO2, Vec2
 
 _AIM_SPEED = {
@@ -33,19 +37,28 @@ class Steering:
     def __init__(self, attributes: AttributeModel) -> None:
         self._attributes = attributes
 
-    def desired_velocity(self, p: PlayerInMatch) -> Vec2:
-        """The velocity to aim for this tick, slowing down in time to stop on the target."""
+    def desired_velocity(self, p: PlayerInMatch, ball: Ball | None = None) -> Vec2:
+        """The velocity to aim for this tick, slowing down in time to stop on the target.
+
+        `ball` lets a player about to play it adjust his last steps to meet it.
+        """
         intent = p.intent
-        if isinstance(intent, (Header, Shoot, Control, Clear)):
-            return p.velocity  # he keeps running onto the ball
         if isinstance(intent, Dribble):
             return intent.direction * self._attributes.carry_speed(p)
-        if isinstance(intent, (MoveTo, MakeRun)):
+        if isinstance(intent, (Header, Shoot, Control, Clear)):
+            if ball is None or ball.last_touched_by is p:
+                return p.velocity  # it's not on its way to him, or he has just kicked it
+            target, intensity = _passing_point(p.position, ball), Intensity.SPRINT
+        elif isinstance(intent, (MoveTo, MakeRun)):
             target, intensity = intent.target, intent.intensity
         elif isinstance(intent, Tackle):
             target, intensity = intent.target.position, Intensity.SPRINT
-        elif isinstance(intent, Jockey):
+        elif isinstance(intent, (Jockey, Retreat)):
             target, intensity = intent.spot, Intensity.RUN
+        elif isinstance(intent, Press):
+            target, intensity = self._pursue(p, intent), Intensity.SPRINT
+        elif isinstance(intent, BoxOut):
+            target, intensity = intent.opponent.position, Intensity.RUN
         else:
             return ZERO2
         gap = target - p.position
@@ -59,6 +72,18 @@ class Steering:
             _stopping_speed(distance, p.velocity.dot(direction), self._attributes.braking(p)),
         )
         return direction * speed
+
+    @staticmethod
+    def _pursue(p: PlayerInMatch, press: Press) -> Vec2:
+        """Where the carrier is going, a little to the side he's being kept away from."""
+        ahead = press.target.position + press.target.velocity * c.PURSUIT_SECONDS
+        gap = ahead - p.position
+        length = gap.length()
+        if length < c.PURSUIT_OFFSET:
+            return ahead
+        side = 1.0 if press.approach_side is Side.LEFT else -1.0
+        across = Vec2(-gap.y, gap.x) * (side * c.PURSUIT_OFFSET / length)
+        return ahead + across
 
     def time_to_reach(self, p: PlayerInMatch, point: Vec2) -> float:
         """Seconds until he can run through `point` at a sprint, from his current movement.
@@ -88,6 +113,17 @@ class Steering:
             end = math.sqrt(start * start + 2 * acceleration * distance)
             return time + (end - start) / acceleration
         return time + (top_speed - start) / acceleration + (distance - run_up) / top_speed
+
+
+def _passing_point(player: Vec2, ball: Ball) -> Vec2:
+    """Where the ball comes closest to him this tick."""
+    start = ball.position.ground()
+    move = ball.velocity.ground() * c.TICK_SECONDS
+    length_squared = move.dot(move)
+    if length_squared == 0:
+        return start
+    along = (player - start).dot(move) / length_squared
+    return start + move * max(0.0, min(1.0, along))
 
 
 def _stopping_speed(distance: float, speed: float, braking: float) -> float:

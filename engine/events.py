@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from enum import Enum
 
 from engine.actions import BodyPart, PassType, ShotTechnique
+from engine.clock import MatchClock
 from engine.state import RestartType
 from engine.vec import Vec2
 
@@ -17,6 +18,7 @@ class EventType(Enum):
     PASS = "PASS"
     SHOT = "SHOT"
     TACKLE = "TACKLE"
+    PRESSURE = "PRESSURE"
     INTERCEPTION = "INTERCEPTION"
     AERIAL_DUEL = "AERIAL_DUEL"
     OFFSIDE = "OFFSIDE"
@@ -61,6 +63,7 @@ class GoalOutcome(Enum):
 class MatchEvent:
     tick: int
     type: EventType
+    minute: int | None = None  # as shown on the clock; EventLog fills it in
     player_id: int | None = None
     target_id: int | None = None  # a pass's intended receiver, or the loser of a duel
     outcome: PassOutcome | ShotOutcome | GoalOutcome | DuelOutcome | None = None
@@ -78,8 +81,11 @@ class MatchEvent:
 @dataclass
 class EventLog:
     events: list[MatchEvent] = field(default_factory=list)
+    clock: MatchClock | None = None  # the match's clock, to stamp each event's minute
 
     def append(self, event: MatchEvent) -> None:
+        if self.clock is not None:
+            event = replace(event, minute=self.clock.match_minute())
         self.events.append(event)
 
     def to_bytes(self) -> bytes:

@@ -345,3 +345,56 @@ WILLINGNESS_BASE, WILLINGNESS_PER_POINT = 0.3, 0.035
 WILLINGNESS_CONDITION, WILLINGNESS_ENERGY = 0.8, 0.5
 SPRINT_WILLINGNESS, RUN_WILLINGNESS = 0.6, 0.4
 SUPPORT_BASE, SUPPORT_PER_TEAMWORK = 0.1, 0.02
+
+# Defending as a team
+ASSIGN_TICKS = 2  # between marking and rest-defence updates
+PURSUIT_SECONDS, PURSUIT_OFFSET = 0.4, 0.5  # aim ahead of the carrier, and to one side
+ADHERENCE_BASE, ADHERENCE_PER_TEAMWORK = 0.7, 0.015
+# Going to a free ball
+CHASE_SECONDS, CHASE_SPEED = 4.0, 6.0
+CHASE_HEIGHT = 2.2  # metres: low enough for someone to play
+CLOSEST_CANDIDATES = 4  # only the nearest few are worth timing exactly
+# Pressing: where the ball must be, in metres past halfway from the defenders' own side
+ENGAGE_LOW, ENGAGE_MID, ENGAGE_HIGH = -18.0, 8.0, 32.0
+TRIGGER_EXTRA = 30.0  # metres further up a trigger can start a press, at full intensity
+TOUCHLINE_TRIGGER = 28.0  # metres from the middle
+BACKWARD_SPEED = 1.0  # m/s: a carrier moving this fast away from goal has his back to it
+BACK_PASS_SPEED, SLOW_PASS_SPEED = 4.0, 8.0
+PRESS_POINT = 2.5  # metres goal-side of the carrier: whoever gets there first presses
+KEEP_PRESSER_SECONDS = 0.5  # how much sooner someone else must get there to take over
+COVER_DISTANCE = 6.0  # behind the presser
+PRESS_THINK_TICKS = 3
+PRESS_TRIGGER_BONUS = 0.15
+PRESS_COVERED_COST = 0.4  # share of the cost left when a teammate covers
+PRESS_BACK_TO_GOAL_COST = 0.4
+BEATEN_GAIN = 9.0  # metres the carrier gains if he beats the presser
+JOCKEY_CHANCE, JOCKEY_VALUE, JOCKEY_COST = 0.5, 0.5, 0.2  # shares of the threat here
+RETREAT_ALONE_VALUE, RETREAT_COVERED_COST = 0.25, 0.1
+JOCKEY_DISTANCE, RETREAT_DISTANCE = 2.0, 5.0
+TACKLE_TRY_DISTANCE = 1.8
+PRESS_TACKLE_CHANCE, JOCKEY_TACKLE_CHANCE = 0.12, 0.03  # per tick
+SLIDE_SHARE = 0.15
+# The defensive line and block, in metres past halfway
+LINE_WITH_BALL_AT_HALFWAY = -28.0
+LINE_FOLLOWS_BALL = 0.65
+HIGHEST_LINE, DEEPEST_LINE = -8.0, -44.0
+LINE_STEP_UP, LINE_DROP = 3.0, 6.0  # when pressing; when the carrier is free to run
+LINE_SPEED = 1.2  # metres a tick
+ZONE_RADIUS = 10.0
+# Marking
+MARK_AHEAD_OF_LINE = 16.0  # attackers this far in front of the line are watched
+ALWAYS_MARK_DISTANCE = 28.0  # from goal
+MARK_RANGE = 13.0
+MARK_GAP, MARK_BALL_SIDE = 1.8, 0.25
+POSITIONING_ERROR = 1.2  # metres an average defender is out of place
+URGENT_DISTANCE = 4.0
+# Rest defence
+REST_BEHIND_BALL = 14.0
+REST_PRIORITY_DEPTH = 0.01  # per metre: the deeper of two equals stays
+# In the air
+JUMP_TIMING_ERROR = 0.1  # seconds
+HEIGHT_LOST_PER_SECOND = 1.5
+BOXED_OUT_FACTOR = 0.5
+BOX_OUT_RANGE = 3.0
+AERIAL_MAX_HEIGHT = 2.6
+SECOND_BALL_DISTANCE = 6.0

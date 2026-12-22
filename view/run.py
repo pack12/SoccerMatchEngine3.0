@@ -2,7 +2,8 @@
 
     python -m view.run --seed 1 --speed 8
 
-Space pauses, up and down change the speed, S shows space and runs, Escape closes the window.
+Space pauses, up and down change the speed, S shows space, runs and
+defending jobs, Escape closes the window.
 """
 
 from __future__ import annotations

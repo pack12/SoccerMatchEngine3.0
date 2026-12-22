@@ -66,6 +66,21 @@ def test_period_and_kick_off_events_are_in_order(match):
         assert end.tick - start.tick == TICKS_PER_HALF
 
 
+def test_every_event_says_which_minute_it_happened_in(match):
+    log = match[1].log.events
+    assert all(e.minute is not None for e in log)
+    starts = [e for e in log if e.type is EventType.PERIOD_START]
+    ends = [e for e in log if e.type is EventType.PERIOD_END]
+    assert [e.minute for e in starts] == [1, 46] and [e.minute for e in ends] == [45, 90]
+
+    second_half = log.index(starts[1])
+    for half, before in ((log[:second_half], 0), (log[second_half:], 45)):
+        kick_off = next(e.tick for e in half if e.type is EventType.KICK_OFF)
+        for e in half:
+            played = max(0, e.tick - kick_off) * c.TICK_SECONDS
+            assert e.minute == before + min(45, int(played // 60) + 1)
+
+
 def test_the_clock_waits_for_the_kick_off(match):
     assert match[0].clock_before_kick_off == {0.0}
 

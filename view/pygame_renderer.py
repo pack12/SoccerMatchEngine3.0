@@ -110,7 +110,9 @@ class PygameRenderer:
             self._draw_space(self._current)
         self._draw_pitch()
         if self._shows_space:
+            self._draw_lines(self._current)
             self._draw_runs(self._current, progress)
+            self._draw_jobs(self._current, progress)
         for player_id, player in self._current.players.items():
             self._draw_player(player, self._position(player_id, player, progress))
         self._draw_ball(self._ball_track.position(progress))
@@ -154,6 +156,23 @@ class PygameRenderer:
                 pygame.draw.polygon(self._screen, RUN_ARROW, tips)
             label = self._label_font.render(_readable(player.run.label), True, RUN_ARROW)
             self._screen.blit(label, label.get_rect(midtop=(end.x, end.y + 6)))
+
+    def _draw_lines(self, snapshot: Snapshot) -> None:
+        """The defending team's back line, dashed."""
+        for x, is_home in snapshot.lines:
+            for y in range(-int(self._pitch.width / 2) + 1, int(self._pitch.width / 2), 4):
+                start, end = self._to_screen(Vec2(x, y)), self._to_screen(Vec2(x, y + 2))
+                pygame.draw.line(self._screen, HOME if is_home else AWAY, start, end, 3)
+
+    def _draw_jobs(self, snapshot: Snapshot, progress: float) -> None:
+        """A ring and a label for whoever is pressing, covering or staying back."""
+        for player_id, player in snapshot.players.items():
+            if player.job is None:
+                continue
+            x, y = self._to_screen(self._position(player_id, player, progress))
+            pygame.draw.circle(self._screen, WHITE, (x, y), PLAYER_RADIUS + 4, 2)
+            label = self._label_font.render(_readable(player.job), True, WHITE)
+            self._screen.blit(label, label.get_rect(midbottom=(x, y - PLAYER_RADIUS - 5)))
 
     def _draw_pitch(self) -> None:
         half_length, half_width = self._pitch.length / 2, self._pitch.width / 2

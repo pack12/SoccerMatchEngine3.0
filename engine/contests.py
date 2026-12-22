@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 
 from engine import constants as c
-from engine.actions import Dribble, DribbleMove, Tackle, TackleKind
+from engine.actions import BoxOut, Dribble, DribbleMove, Tackle, TackleKind
 from engine.attributes import AttributeModel
 from engine.events import DuelOutcome
 from engine.keeper import clamp_chance
@@ -96,19 +96,29 @@ class ContestResolver:
     def resolve_aerial_contest(
         self, contenders: list[PlayerInMatch], rng: SeededRng
     ) -> AerialOutcome:
-        """Greater reach, better heading and more strength make winning likelier."""
+        """Height at contact, heading and strength decide it, unless he's being held off."""
         weights = [
             math.exp(
-                c.AERIAL_REACH_WEIGHT * self._attributes.header_reach(p)
+                c.AERIAL_REACH_WEIGHT * self.height_at_contact(p, rng)
                 + c.AERIAL_HEADING_WEIGHT * self._attributes.heading(p)
                 + c.AERIAL_STRENGTH_WEIGHT * self._attributes.strength(p)
             )
+            * (c.BOXED_OUT_FACTOR if self._is_boxed_out(p, contenders) else 1.0)
             for p in contenders
         ]
         winner = rng.weighted_choice(contenders, weights)
         rivals = [(w, p) for w, p in zip(weights, contenders) if p.team is not winner.team]
         loser = max(rivals, key=lambda r: (r[0], -r[1].player.id))[1] if rivals else None
         return AerialOutcome(winner, loser)
+
+    def height_at_contact(self, p: PlayerInMatch, rng: SeededRng) -> float:
+        """His reach when the ball arrives: lower the more he mistimes his jump."""
+        mistimed = abs(rng.gauss(0.0, self._attributes.jump_timing_error(p)))
+        return self._attributes.header_reach(p) - c.HEIGHT_LOST_PER_SECOND * mistimed
+
+    @staticmethod
+    def _is_boxed_out(p: PlayerInMatch, contenders: list[PlayerInMatch]) -> bool:
+        return any(isinstance(o.intent, BoxOut) and o.intent.opponent is p for o in contenders)
 
     def resolve_touch(
         self,
