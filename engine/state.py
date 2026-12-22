@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 
 from engine.actions import Action
 from engine.clock import MatchClock
@@ -10,6 +11,34 @@ from engine.player import Player
 from engine.setup import LineupSlot, Team
 from engine.tactic import Phase, Position, Tactic
 from engine.vec import ZERO2, ZERO3, Vec2, Vec3
+
+
+class PlayStatus(Enum):
+    IN_PLAY = "IN_PLAY"
+    DEAD_BALL = "DEAD_BALL"
+
+
+class RestartType(Enum):
+    """Free kicks, penalties and drop balls join with the milestones that award them."""
+
+    KICK_OFF = "KICK_OFF"
+    CORNER = "CORNER"
+    GOAL_KICK = "GOAL_KICK"
+    THROW_IN = "THROW_IN"
+
+
+class RestartPhase(Enum):
+    """RUN_UP joins in milestone 8a."""
+
+    PREPARING = "PREPARING"
+    READY = "READY"
+    TAKEN = "TAKEN"
+
+
+class PlayType(Enum):
+    DELIBERATE_KICK = "DELIBERATE_KICK"
+    THROW_IN = "THROW_IN"
+    DEFLECTION = "DEFLECTION"
 
 
 @dataclass(eq=False)
@@ -23,6 +52,10 @@ class PlayerInMatch:
     intent: Action | None = None
     condition: float = 1.0  # 0 to 1, long-term
     sprint_energy: float = 1.0  # 0 to 1, short-term
+    recovering_until: int = 0  # the tick from which he can act again
+
+    def can_act(self, tick: int) -> bool:
+        return tick >= self.recovering_until
 
     @property
     def is_goalkeeper(self) -> bool:
@@ -44,6 +77,17 @@ class TeamInMatch:
 class Ball:
     position: Vec3 = ZERO3  # z is the height of the bottom of the ball
     velocity: Vec3 = ZERO3
+    last_touched_by: PlayerInMatch | None = None
+    last_play_type: PlayType | None = None
+
+
+@dataclass(eq=False)
+class Restart:
+    type: RestartType
+    team: Team
+    taker: PlayerInMatch
+    position: Vec2
+    phase: RestartPhase = RestartPhase.PREPARING
 
 
 @dataclass(eq=False)
@@ -55,6 +99,14 @@ class MatchState:
     teams: dict[Team, TeamInMatch]
     phase: dict[Team, Phase]
     score: dict[Team, int]
+    tick: int = 0
+    status: PlayStatus = PlayStatus.DEAD_BALL
+    restart: Restart | None = None
+    ball_owner: PlayerInMatch | None = None
+    team_in_possession: Team | None = None
+
+    def opponent(self, team: Team) -> Team:
+        return next(t for t in self.teams if t is not team)
 
     def players(self) -> list[PlayerInMatch]:
         """Everyone on the pitch in the stable processing order: sorted by id."""

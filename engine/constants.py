@@ -13,6 +13,11 @@ PENALTY_AREA_DEPTH = 16.5
 PENALTY_AREA_WIDTH = 40.32
 GOAL_AREA_DEPTH = 5.5
 GOAL_AREA_WIDTH = 18.32
+BALL_RADIUS = 0.11
+
+# Laws: how far opponents must be from the ball at a restart, in metres
+RESTART_DISTANCE = 9.15
+THROW_IN_DISTANCE = 2.0
 
 # Lineups
 STARTERS = 11
@@ -74,3 +79,37 @@ MAX_LAUNCH_SPEED = 40.0  # m/s
 LAUNCH_TOLERANCE = 0.05  # metres
 
 CONTACT_HORIZON_SECONDS = 5.0  # how far ahead contact_window looks
+
+# Passing
+AVERAGE_ATTRIBUTE = 10
+GROUND_ARRIVAL_SPEED = 6.0  # m/s a ground pass still has at its target
+PASS_LEAD_SPEED = 14.0  # m/s: rough ball speed used to aim ahead of a moving receiver
+PASS_ANGLE_ERROR = 0.13  # radians, one standard deviation at average skill
+PASS_LENGTH_ERROR = 0.10  # share of the distance, one standard deviation at average skill
+ERROR_PER_POINT = 0.06  # error multiplier lost per attribute point above average
+MIN_ERROR_MULTIPLIER = 0.2
+
+# Touching the ball
+TOUCH_RADIUS = 0.9  # metres either side of a player's feet
+TOUCH_HEIGHT = 1.9  # metres
+EASY_BALL_SPEED = 6.0  # m/s: no penalty up to this speed
+CHANCE_PER_POINT = 0.015  # success chance per attribute point above average
+CONTROL_CHANCE = 0.93  # an average player with an easy ball
+CONTROL_SPEED_PENALTY = 0.012  # per m/s above the easy speed
+INTERCEPT_CHANCE = 0.5  # an average player with a slow pass in reach
+INTERCEPT_SPEED_PENALTY = 0.015
+MIN_CHANCE, MAX_CHANCE = 0.05, 0.98
+MISCONTROL_SPEED_KEPT = 0.5
+MISCONTROL_MIN_SPEED = 1.5  # m/s
+MISCONTROL_ANGLE = 0.8  # radians, one standard deviation
+KICK_RECOVERY_TICKS = 2  # before he can act again after a kick
+BEATEN_RECOVERY_TICKS = 2  # after missing an interception or losing control
+
+# Restarts
+MIN_RESTART_TICKS = 8  # even a restart that's ready at once takes a moment
+MAX_RESTART_WAIT_TICKS = 160
+SETTLED_SPEED = 0.5  # m/s: slower than this counts as in place for a kick-off
+TAKER_DISTANCE = 0.5  # metres from the ball at which the taker is ready
+LEGAL_MARGIN = 0.5  # metres players leave beyond the legal distance
+GOAL_KICK_SIDE = 5.0  # metres from the middle of the goal
+CORNER_INSET = 0.3  # metres inside the corner flag

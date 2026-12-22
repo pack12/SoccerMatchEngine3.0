@@ -7,7 +7,7 @@ from pathlib import Path
 
 from engine.match import MatchEngine
 from engine.loader import load_setup
-from helpers import Watcher, play, everything
+from helpers import Watcher, everything, play
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -30,15 +30,17 @@ def test_same_seed_gives_identical_log_and_movement():
 def test_result_does_not_depend_on_hash_ordering():
     """Fresh processes with different hash seeds expose any reliance on set order."""
 
-    def fingerprint(hash_seed: str) -> str:
+    def start(hash_seed: str) -> subprocess.Popen:
         path = os.pathsep.join([str(ROOT), str(ROOT / "tests")])
         env = {**os.environ, "PYTHONHASHSEED": hash_seed, "PYTHONPATH": path}
-        run = subprocess.run(
-            [sys.executable, "-c", FINGERPRINT], env=env, capture_output=True, text=True, check=True
+        return subprocess.Popen(
+            [sys.executable, "-c", FINGERPRINT], env=env, stdout=subprocess.PIPE, text=True
         )
-        return run.stdout
 
-    assert fingerprint("1") == fingerprint("2")
+    runs = [start("1"), start("2")]
+    first, second = (run.communicate()[0] for run in runs)
+    assert all(run.returncode == 0 for run in runs)
+    assert first and first == second
 
 
 def test_the_seed_decides_the_coin_toss():

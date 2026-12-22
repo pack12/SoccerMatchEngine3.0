@@ -10,7 +10,27 @@ from engine.state import PlayerInMatch
 
 
 class AttributeModel:
-    """Milestone 2 covers the physical group. The other groups and modifiers join later."""
+    """Tiredness only affects the physical group until milestone 7b."""
+
+    def passing(self, p: PlayerInMatch) -> float:
+        """Passing skill, with Technique counting for a third."""
+        technical = p.player.attributes.technical
+        return (2 * technical.passing + technical.technique) / 3
+
+    def ball_control(self, p: PlayerInMatch) -> float:
+        technical = p.player.attributes.technical
+        return (2 * technical.first_touch + technical.technique) / 3
+
+    def anticipation(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.mental.anticipation
+
+    def success_shift(self, value: float) -> float:
+        """How much a skill adds to (or takes from) an average player's chance."""
+        return c.CHANCE_PER_POINT * (value - c.AVERAGE_ATTRIBUTE)
+
+    def error_spread(self, value: float) -> float:
+        """Multiplies an average player's error: below 1 for better players."""
+        return max(c.MIN_ERROR_MULTIPLIER, 1 - c.ERROR_PER_POINT * (value - c.AVERAGE_ATTRIBUTE))
 
     def fatigue_factor(self, p: PlayerInMatch) -> float:
         """Physical ability left, from 1 when fresh. Falls slowly at first, then steeply."""
