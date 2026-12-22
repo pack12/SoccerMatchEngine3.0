@@ -27,6 +27,20 @@ class Delivery(Enum):
     DRIVEN = "DRIVEN"
 
 
+class ActionType(Enum):
+    """The categories options are scored under. Roles and traits weight them."""
+
+    SHORT_PASS = "SHORT_PASS"
+    PROGRESSIVE_PASS = "PROGRESSIVE_PASS"
+    LONG_PASS = "LONG_PASS"
+    THROUGH_BALL = "THROUGH_BALL"
+    CROSS = "CROSS"
+    SHOOT = "SHOOT"
+    DRIBBLE = "DRIBBLE"
+    CLEAR = "CLEAR"
+    HOLD = "HOLD"
+
+
 class Action:
     """Base class for every action."""
 
@@ -41,6 +55,7 @@ class MoveTo(Action):
 class Pass(Action):
     receiver: PlayerInMatch
     delivery: Delivery
+    target: Vec2 | None = None  # a spot to run onto; otherwise it goes to his feet
 
 
 class PassType(Enum):
@@ -65,6 +80,7 @@ class ShotTechnique(Enum):
 
 class BodyPart(Enum):
     FOOT = "FOOT"
+    CHEST = "CHEST"
     HEAD = "HEAD"
 
 
@@ -95,3 +111,55 @@ class Dive(Action):
     """A keeper facing a shot: he sets himself, and KeeperResolver decides the save."""
 
     target: Vec3
+
+
+class DribbleMove(Enum):
+    CARRY = "CARRY"
+    TAKE_ON = "TAKE_ON"
+    SKILL_MOVE = "SKILL_MOVE"
+
+
+@dataclass(frozen=True)
+class Dribble(Action):
+    direction: Vec2  # length 1
+    move: DribbleMove
+
+
+@dataclass(frozen=True)
+class Control(Action):
+    """Bring down a ball that's about to reach him."""
+
+    body_part: BodyPart
+
+
+@dataclass(frozen=True)
+class Clear(Action):
+    """Kick it away, toward `target` but without a receiver in mind."""
+
+    target: Vec2
+
+
+class TackleKind(Enum):
+    STANDING = "STANDING"
+    SLIDING = "SLIDING"
+
+
+@dataclass(frozen=True)
+class Tackle(Action):
+    """Go for the ball at the carrier's feet."""
+
+    target: PlayerInMatch
+    kind: TackleKind
+
+
+class Side(Enum):
+    LEFT = "LEFT"
+    RIGHT = "RIGHT"
+
+
+@dataclass(frozen=True)
+class Jockey(Action):
+    """Stay goal-side of the carrier without diving in, showing him one way."""
+
+    spot: Vec2
+    show_side: Side

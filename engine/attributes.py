@@ -6,7 +6,7 @@ The only place that reads raw attributes.
 from __future__ import annotations
 
 from engine import constants as c
-from engine.state import PlayerInMatch
+from engine.state import MatchState, PlayerInMatch
 
 
 class AttributeModel:
@@ -23,6 +23,47 @@ class AttributeModel:
 
     def anticipation(self, p: PlayerInMatch) -> float:
         return p.player.attributes.mental.anticipation
+
+    def technique(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.technical.technique
+
+    def vision(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.mental.vision
+
+    def flair(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.mental.flair
+
+    def duel_attack(self, p: PlayerInMatch) -> float:
+        """Keeping the ball in a one-on-one."""
+        a = p.player.attributes
+        return (2 * a.technical.dribbling + a.physical.agility + a.physical.balance) / 4
+
+    def duel_defence(self, p: PlayerInMatch) -> float:
+        """Taking the ball in a one-on-one. A keeper goes down at the attacker's feet."""
+        a = p.player.attributes
+        if p.is_goalkeeper:
+            return (a.goalkeeping.reflexes + a.goalkeeping.handling) / 2
+        return (2 * a.technical.tackling + a.technical.marking + a.mental.anticipation) / 4
+
+    def carry_speed(self, p: PlayerInMatch) -> float:
+        dribbling = p.player.attributes.technical.dribbling
+        share = c.CARRY_SPEED_SHARE + c.CARRY_SPEED_PER_DRIBBLING * dribbling
+        return self.top_speed(p) * share
+
+    def pressure_on(self, p: PlayerInMatch, state: MatchState) -> float:
+        """How much nearby opponents bother him, from 0 to 1. Composure shrugs some off."""
+        total = 0.0
+        for o in state.teams[state.opponent(p.team)].on_pitch:
+            distance = o.position.distance_to(p.position)
+            if distance < c.PRESSURE_RADIUS:
+                total += 1 - distance / c.PRESSURE_RADIUS
+        composure = p.player.attributes.mental.composure - c.AVERAGE_ATTRIBUTE
+        return min(1.0, total) * (1 - c.PRESSURE_PER_COMPOSURE * composure)
+
+    def option_temperature(self, p: PlayerInMatch, state: MatchState) -> float:
+        """How random his choices are. Good Decisions means the best option nearly always."""
+        spread = self.error_spread(p.player.attributes.mental.decisions)
+        return c.OPTION_TEMPERATURE * spread * (1 + self.pressure_on(p, state))
 
     def crossing(self, p: PlayerInMatch) -> float:
         technical = p.player.attributes.technical

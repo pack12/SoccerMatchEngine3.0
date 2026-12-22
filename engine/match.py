@@ -10,8 +10,9 @@ from engine import constants as c
 from engine.attributes import AttributeModel
 from engine.clock import NEXT_PERIOD, MatchClock, Period
 from engine.condition import ConditionModel
-from engine.decisions import DecisionMaker, PlaceholderDecisionMaker
+from engine.decisions import DecisionMaker
 from engine.events import EventLog, EventType, MatchEvent
+from engine.outfield import OutfieldDecisionMaker
 from engine.physics import Physics
 from engine.pitch import Pitch
 from engine.possession import PossessionTracker
@@ -64,7 +65,7 @@ class MatchEngine:
         self._actions = ActionResolver(
             attributes, self._physics, self._referee, self._possessions, self._log, pitch
         )
-        self._decisions = decisions or PlaceholderDecisionMaker(self._physics)
+        self._decisions = decisions or OutfieldDecisionMaker(attributes, self._physics)
         self._renderers = tuple(renderers)
         kick_off_team = self._referee.coin_toss(setup.home, setup.away, self._rng)
         self._state = initial_state(setup, kick_off_team, pitch)
@@ -101,6 +102,7 @@ class MatchEngine:
             p.desired_velocity = self._steering.desired_velocity(p)
         path = self._physics.step(state, c.TICK_SECONDS)
         self._actions.settle_ball(state, path, starts, self._rng)
+        self._actions.resolve_duel(state, self._rng)
         for p in players:
             self._condition.update(p, c.TICK_SECONDS)
         self._advance_time()

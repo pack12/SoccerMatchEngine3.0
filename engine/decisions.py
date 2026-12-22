@@ -6,30 +6,11 @@ import math
 from typing import Protocol
 
 from engine import constants as c
-from engine.actions import (
-    Action,
-    Cross,
-    Delivery,
-    Dive,
-    Header,
-    HeaderKind,
-    Intensity,
-    MoveTo,
-    Pass,
-    Shoot,
-    ShotTechnique,
-)
+from engine.actions import Action, Dive, Intensity, MoveTo, Tackle, TackleKind
 from engine.physics import Physics
 from engine.pitch import Pitch
 from engine.rng import SeededRng
-from engine.state import (
-    MatchState,
-    PlayerInMatch,
-    PlayStatus,
-    PlayType,
-    RestartPhase,
-    RestartType,
-)
+from engine.state import MatchState, PlayerInMatch, PlayStatus, PlayType
 from engine.tactic import Position
 from engine.vec import Vec2, Vec3
 
@@ -115,138 +96,82 @@ class GoalkeeperDecisionMaker:
 
 
 # Numbers for the placeholder below. They go when it does.
-_PASS_CHANCE_PER_TICK = 0.12
-_MIN_PASS, _MAX_GROUND_PASS, _MAX_PASS, _MAX_THROW = 5.0, 25.0, 40.0, 20.0
-_OPEN_DISTANCE = 6.0  # metres from an opponent at which a teammate counts as free
-_LANE_WIDTH = 1.5
-_BLOCKED_LANE_WEIGHT = 0.15
+_GOAL_LINE = 52.5
 _CHASE_SPEED = 6.0
 _CHASE_SECONDS = 4.0
+_STAND_OFF = 1.4  # metres between a closing-down player and the carrier
 _PLAY_HEIGHT = 2.2  # metres: low enough for someone to head
-_GOAL_LINE = 52.5
-_SHOOT_RANGE, _SHOOT_WIDTH, _SHOOT_CHANCE = 24.0, 14.0, 0.02  # chance per tick
-_CROSS_FROM_X, _CROSS_FROM_Y, _CROSS_CHANCE = 33.0, 14.0, 0.35
-_WIDE_RUN_X = 45.0
-_BOX_RUN_WHEN_BALL_X = 18.0
-_HEADER_RANGE, _CLEAR_BEHIND_X = 17.0, -22.0
-_HEADER_DISTANCE = 2.5
-_BLOCKED_AHEAD = 12.0  # metres: he won't carry it into an opponent this close
-_DROP_WHEN_BALL_X, _DROP_METRES = -25.0, 7.0
-_STAND_OFF = 2.0  # metres between a closing-down player and the carrier
+_BOX_RUN_WHEN_BALL_X = 30.0
+_SHIFT_X, _SHIFT_Y = 0.5, 0.35  # share of the ball's movement the defending block follows
+_DEEPEST_LINE = -46.0
+_TACKLE_DISTANCE, _TACKLE_CHANCE = 2.0, 0.05  # chance per tick
+_SLIDE_SHARE = 0.15
+_MARK_WHEN_BALL_X, _MARK_RANGE, _MARK_GAP = 10.0, 14.0, 2.0
+_SPRINT_TO_MARK = 2.0  # metres
+_MARK_BALL_SIDE = 0.1  # 0 stands goal-side of his man, 1 between him and the ball
+_SECOND_MAN_X = 60.0  # a second player closes down once the ball is behind this
+_CUT_OFF = 5.0  # metres goal-side of the carrier: whoever is nearest to there goes to him
 
 
-class PlaceholderDecisionMaker:
-    """Just enough to keep a match going until milestone 5 replaces it.
+class OffBallPlaceholder:
+    """What players do without the ball, until milestones 5b and 5c replace it.
 
-    One player per team goes to the ball. The carrier shoots when close, crosses when wide
-    and high up, and otherwise passes to a free teammate or carries it forward. Attackers
-    run into the box, and everyone else holds formation.
+    One player per team goes to the ball, or two near their own goal, and may tackle the
+    carrier. Defenders mark the nearest attacker, attackers run into the box, and everyone
+    else holds formation.
     """
 
     def __init__(self, physics: Physics) -> None:
         self._physics = physics
-        self._keeper = GoalkeeperDecisionMaker(physics)
         self._planned_tick = -1
         self._chase: dict[int, Vec2] = {}
 
     def decide(self, p: PlayerInMatch, state: MatchState, rng: SeededRng) -> Action:
-        restart = state.restart
-        if state.status is PlayStatus.DEAD_BALL and restart is not None:
-            if p is not restart.taker:
-                return MoveTo(self._holding_spot(p, state), Intensity.JOG)
-            if restart.phase is not RestartPhase.READY:
-                return MoveTo(restart.position, Intensity.RUN)
-            if restart.type is RestartType.CORNER:
-                return self._cross(p, state, rng)
-            longest = _MAX_THROW if restart.type is RestartType.THROW_IN else _MAX_PASS
-            return self._choose_pass(p, state, longest, rng)
-
-        if p is state.ball_owner:
-            return self._on_the_ball(p, state, rng)
-        if p.is_goalkeeper:
-            return self._keeper.decide(p, state, rng)
-        header = self._header(p, state, rng)
-        if header is not None:
-            return header
+        if state.status is PlayStatus.DEAD_BALL:
+            return MoveTo(self._holding_spot(p, state), Intensity.JOG)
         self._plan_chase(state)
         if p.player.id in self._chase:
+            owner = state.ball_owner
+            if (
+                owner is not None
+                and owner.position.distance_to(p.position) < _TACKLE_DISTANCE
+                and rng.random() < _TACKLE_CHANCE
+            ):
+                slides = rng.random() < _SLIDE_SHARE
+                return Tackle(owner, TackleKind.SLIDING if slides else TackleKind.STANDING)
             return MoveTo(self._chase[p.player.id], Intensity.SPRINT)
+        spot = self._mark(p, state)
+        if spot is not None:
+            is_behind = p.position.distance_to(spot) > _SPRINT_TO_MARK
+            return MoveTo(spot, Intensity.SPRINT if is_behind else Intensity.RUN)
         spot = self._box_run(p, state)
         if spot is not None:
             return MoveTo(spot, Intensity.RUN)
         return MoveTo(self._holding_spot(p, state), Intensity.JOG)
 
-    def _on_the_ball(self, p: PlayerInMatch, state: MatchState, rng: SeededRng) -> Action:
-        forward = state.attacking_direction[p.team]
-        x, y = p.position.x * forward, p.position.y
-        to_goal = p.position.distance_to(Vec2(forward * _GOAL_LINE, 0.0))
-        roll = rng.random()
-        if p.is_goalkeeper:
-            if roll < _PASS_CHANCE_PER_TICK:
-                return self._choose_pass(p, state, _MAX_PASS, rng)
-            return MoveTo(p.position, Intensity.WALK)
-        if to_goal < _SHOOT_RANGE and abs(y) < _SHOOT_WIDTH and roll < _SHOOT_CHANCE:
-            return self._shoot(p, forward, rng)
-        if x > _CROSS_FROM_X and abs(y) > _CROSS_FROM_Y and roll < _CROSS_CHANCE:
-            return self._cross(p, state, rng)
-        if roll > 1 - _PASS_CHANCE_PER_TICK:
-            return self._choose_pass(p, state, _MAX_PASS, rng)
-        if x < 0:
-            return MoveTo(self._holding_spot(p, state), Intensity.JOG)
-        if self._is_blocked(p, state):
-            return MoveTo(p.position, Intensity.WALK)
-        if abs(y) > _CROSS_FROM_Y:
-            return MoveTo(Vec2(forward * _WIDE_RUN_X, y), Intensity.RUN)
-        return MoveTo(Vec2(forward * _GOAL_LINE, 0.0), Intensity.JOG)
-
     @staticmethod
-    def _is_blocked(p: PlayerInMatch, state: MatchState) -> bool:
-        """An opponent is close by, between him and the goal line."""
+    def _mark(p: PlayerInMatch, state: MatchState) -> Vec2 | None:
+        """Defenders stay with the nearest attacker, between him and both the ball and goal."""
         forward = state.attacking_direction[p.team]
-        return any(
-            o.position.x * forward > p.position.x * forward
-            and o.position.distance_to(p.position) < _BLOCKED_AHEAD
+        defends = p.slot.formation_slot.position in (Position.CB, Position.FB, Position.DM)
+        if state.team_in_possession is p.team or not defends:
+            return None
+        if state.ball.position.x * forward > _MARK_WHEN_BALL_X:
+            return None
+        attackers = [
+            (o.position.distance_to(p.position), o.player.id, o)
             for o in state.teams[state.opponent(p.team)].on_pitch
-        )
-
-    @staticmethod
-    def _shoot(p: PlayerInMatch, forward: int, rng: SeededRng) -> Shoot:
-        """Close to a post, at any height."""
-        side = 1.0 if rng.random() < 0.5 else -1.0
-        across, height = 2.4 + 1.2 * rng.random(), 2.0 * rng.random()
-        target = Vec3(forward * _GOAL_LINE, side * across, height)
-        return Shoot(target, ShotTechnique.STANDARD, p.player.preferred_foot)
-
-    @staticmethod
-    def _cross(p: PlayerInMatch, state: MatchState, rng: SeededRng) -> Cross:
-        forward = state.attacking_direction[p.team]
-        across = math.copysign(1.0, -p.position.y) * (8.0 * rng.random() - 3.0)
-        delivery = Delivery.WHIPPED if rng.random() < 0.6 else Delivery.FLOATED
-        return Cross(Vec2(forward * (41.0 + 5.0 * rng.random()), across), delivery)
-
-    def _header(self, p: PlayerInMatch, state: MatchState, rng: SeededRng) -> Header | None:
-        """Head a high ball that reaches him this tick, at goal or clear of his own."""
-        ball = state.ball
-        if state.ball_owner is not None or ball.position.ground().distance_to(p.position) > 9.0:
+            if o is not state.ball_owner and not o.is_goalkeeper
+        ]
+        if not attackers:
             return None
-        following = self._physics.predict_ball(ball, c.TICK_SECONDS)
-        middle = (ball.position + following) * 0.5
-        near = min(
-            point.ground().distance_to(p.position) for point in (ball.position, middle, following)
-        )
-        high = max(ball.position.z, following.z) > c.HEADER_MIN_HEIGHT
-        if not high or near > _HEADER_DISTANCE:
+        distance, _, attacker = min(attackers)
+        if distance > _MARK_RANGE:
             return None
-        forward = state.attacking_direction[p.team]
-        goal = Vec2(forward * _GOAL_LINE, 0.0)
-        if p.position.distance_to(goal) < _HEADER_RANGE:
-            side = 1.0 if rng.random() < 0.5 else -1.0
-            target = Vec3(goal.x, side * 2.5 * rng.random(), 0.8)
-            return Header(target, HeaderKind.ON_GOAL)
-        if p.position.x * forward < _CLEAR_BEHIND_X:
-            wide = math.copysign(20.0, p.position.y)
-            return Header(Vec3(0.0, wide, 0.0), HeaderKind.CLEARANCE)
-        return None
+        to_goal = _direction(attacker.position, Vec2(-forward * _GOAL_LINE, 0.0))
+        to_ball = _direction(attacker.position, state.ball.position.ground())
+        side = to_goal * (1 - _MARK_BALL_SIDE) + to_ball * _MARK_BALL_SIDE
+        return attacker.position + side * _MARK_GAP
 
     @staticmethod
     def _box_run(p: PlayerInMatch, state: MatchState) -> Vec2 | None:
@@ -266,46 +191,16 @@ class PlaceholderDecisionMaker:
 
     @staticmethod
     def _holding_spot(p: PlayerInMatch, state: MatchState) -> Vec2:
-        """His formation spot, or deeper when the ball is near his own goal."""
+        """His formation spot, with the whole block following the ball."""
         anchor = state.teams[p.team].tactic.anchor_for(p, state)
+        if p.is_goalkeeper:
+            return anchor
         forward = state.attacking_direction[p.team]
-        defends = p.slot.formation_slot.position in (Position.CB, Position.FB, Position.DM)
-        if defends and state.ball.position.x * forward < _DROP_WHEN_BALL_X:
-            return anchor - Vec2(forward * _DROP_METRES, 0.0)
-        return anchor
-
-    def _choose_pass(
-        self, p: PlayerInMatch, state: MatchState, longest: float, rng: SeededRng
-    ) -> Pass:
-        mates = [m for m in state.players() if m.team is p.team and m is not p]
-        opponents = [o for o in state.players() if o.team is not p.team]
-        line = state.offside_line(p.team)
-        forward = state.attacking_direction[p.team]
-        in_range = [
-            m
-            for m in mates
-            if _MIN_PASS <= p.position.distance_to(m.position) <= longest
-            and m.position.x * forward <= line
-        ]
-        if not in_range:
-            in_range = [min(mates, key=lambda m: p.position.distance_to(m.position))]
-        weights = [self._pass_weight(p, m, opponents) for m in in_range]
-        receiver = rng.weighted_choice(in_range, weights)
-        is_long = p.position.distance_to(receiver.position) > _MAX_GROUND_PASS
-        return Pass(receiver, Delivery.FLOATED if is_long else Delivery.GROUND)
-
-    @staticmethod
-    def _pass_weight(p: PlayerInMatch, mate: PlayerInMatch, opponents: list) -> float:
-        distance = p.position.distance_to(mate.position)
-        space = min(
-            (o.position.distance_to(mate.position) for o in opponents), default=_OPEN_DISTANCE
-        )
-        weight = (0.1 + min(space, _OPEN_DISTANCE)) / (5.0 + distance) ** 2
-        blocked = distance <= _MAX_GROUND_PASS and any(
-            _distance_to_line(o.position, p.position, mate.position) < _LANE_WIDTH
-            for o in opponents
-        )
-        return weight * _BLOCKED_LANE_WEIGHT if blocked else weight
+        ball = state.ball.position
+        x = (anchor.x + _SHIFT_X * ball.x) * forward
+        if state.team_in_possession is p.team:
+            return Vec2(min(x, state.offside_line(p.team)) * forward, anchor.y)
+        return Vec2(max(_DEEPEST_LINE, x) * forward, anchor.y + _SHIFT_Y * (ball.y - anchor.y))
 
     def _plan_chase(self, state: MatchState) -> None:
         """Once per tick, pick who goes to the ball for each team, and where he meets it."""
@@ -316,7 +211,7 @@ class PlaceholderDecisionMaker:
         owner = state.ball_owner
         spots = self._ball_spots(state)
         for team in state.teams:
-            if owner is not None and owner.team is team:
+            if owner is not None and (owner.team is team or self._in_his_hands(owner, state)):
                 continue
             players = [
                 p
@@ -325,14 +220,33 @@ class PlaceholderDecisionMaker:
             ]
             if not players:
                 continue
-            _, chaser, spot = min(
-                (self._meeting(p, spots) for p in players), key=lambda m: (m[0], m[1].player.id)
+            near_goal = (
+                owner is not None
+                and owner.position.x * state.attacking_direction[team] < _SECOND_MAN_X
             )
             if owner is not None:
-                gap = chaser.position - spot
-                if gap.length() > 0:
-                    spot = spot + gap * (min(_STAND_OFF, gap.length()) / gap.length())
-            self._chase[chaser.player.id] = spot
+                goal = Vec2(-state.attacking_direction[team] * _GOAL_LINE, 0.0)
+                cut_off = owner.position + _direction(owner.position, goal) * _CUT_OFF
+                spots = [(0.0, cut_off)]
+            meetings = sorted(
+                (self._meeting(p, spots) for p in players), key=lambda m: (m[0], m[1].player.id)
+            )
+            for _, chaser, spot in meetings[: 2 if near_goal else 1]:
+                if owner is not None:
+                    spot = self._stand_off(chaser, owner, state)
+                self._chase[chaser.player.id] = spot
+
+    @staticmethod
+    def _in_his_hands(owner: PlayerInMatch, state: MatchState) -> bool:
+        """Nobody can challenge a keeper holding the ball in his box, so they back off."""
+        direction = state.attacking_direction[owner.team]
+        return owner.is_goalkeeper and Pitch().is_in_own_box(owner.position, direction)
+
+    @staticmethod
+    def _stand_off(chaser: PlayerInMatch, owner: PlayerInMatch, state: MatchState) -> Vec2:
+        """Just goal-side of the carrier, in his way."""
+        goal = Vec2(-state.attacking_direction[chaser.team] * _GOAL_LINE, 0.0)
+        return owner.position + _direction(owner.position, goal) * _STAND_OFF
 
     @staticmethod
     def _may_chase(p: PlayerInMatch, state: MatchState) -> bool:
@@ -367,7 +281,8 @@ class PlaceholderDecisionMaker:
         return _CHASE_SECONDS + p.position.distance_to(spot) / _CHASE_SPEED, p, spot
 
 
-def _distance_to_line(point: Vec2, a: Vec2, b: Vec2) -> float:
-    line = b - a
-    share = max(0.0, min(1.0, (point - a).dot(line) / line.dot(line)))
-    return point.distance_to(a + line * share)
+def _direction(start: Vec2, end: Vec2) -> Vec2:
+    """A length-1 vector, or nothing if they're in the same place."""
+    gap = end - start
+    length = gap.length()
+    return gap * (1 / length) if length > 0 else Vec2(0.0, 0.0)

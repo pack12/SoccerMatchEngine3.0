@@ -1,4 +1,4 @@
-# Soccer match engine design (v28)
+# Soccer match engine design (v29)
 
 > **Purpose:** The match engine takes two teams, their lineups, their tactics and a seed. It simulates 90 minutes tick by tick, with players deciding and moving and the ball following physics. It produces a result, stats and an event log, and a renderer can watch it live.
 
@@ -47,6 +47,7 @@
 | v26 | Milestone 2 build | 10 physics substeps per tick, with contacts checked along the ball's path; `predictBall` takes the ball; attributes on a 1-20 scale; `PlayerInMatch.desiredVelocity`, `MoveTo.intensity`, and top speed, acceleration, braking, drain and recovery on `AttributeModel` |
 | v27 | Milestone 3 build | `RESTART` event; `PASS` logged once its outcome is known; `GROUND` delivery and `Pass.delivery`; a touch partway through a tick takes effect at that point; `MatchState.tick` and `Restart.taker`; the clock waits for each half's kick-off; `Physics.predictPath` |
 | v28 | Milestone 4 build | `ShotOutcome`, with `SHOT` logged once it's known; `SaveOutcome` returned by `KeeperResolver`; own goals; `weakFoot` on the 1-20 scale; a deflection doesn't cancel offside |
+| v29 | Milestone 5a build | `Clear` action; Marking in `Technical`; `ActionType` as a list of scoring categories; when duels happen within a tick; `Pass.target` for balls into space |
 
 ---
 
@@ -701,6 +702,7 @@ class RunType {
 class Pass {
   +receiver
   +delivery: Delivery
+  +target: Vec2?
 }
 class Cross {
   +targetZone: Vec2
@@ -752,6 +754,9 @@ class FoulMethod {
   HANDBALL
 }
 class Block
+class Clear {
+  +target: Vec2
+}
 class Press {
   +target: PlayerInMatch
   +approachSide: Side
@@ -983,6 +988,7 @@ Action <|-- ProfessionalFoul
 ProfessionalFoul --> FoulMethod
 OutfieldDecisionMaker ..> MatchContext : cost of a red now
 Action <|-- Block
+Action <|-- Clear
 Action <|-- Press
 Action <|-- Retreat
 Action <|-- BoxOut
@@ -1066,6 +1072,7 @@ class Technical {
   +firstTouch
   +heading
   +tackling
+  +marking
   +technique
   +penaltyTaking
   +corners
@@ -1109,6 +1116,18 @@ class Hidden {
   +importantMatches
   +dirtiness
   +injuryProneness
+}
+class ActionType {
+  <<enumeration>>
+  SHORT_PASS
+  PROGRESSIVE_PASS
+  LONG_PASS
+  THROUGH_BALL
+  CROSS
+  SHOOT
+  DRIBBLE
+  CLEAR
+  HOLD
 }
 class Trait {
   +name: str
@@ -1160,6 +1179,7 @@ class ConditionModel
 Player --> Foot
 Player *-- Attributes
 Player o-- "0..*" Trait
+Trait --> ActionType
 Attributes *-- Technical
 Attributes *-- Mental
 Attributes *-- Physical
@@ -2562,6 +2582,8 @@ FULL_TIME --> [*] : build MatchResult
 ## 16. One tick
 
 **Substeps:** each 0.25 s tick has 10 physics substeps of 0.025 s, because a 30 m/s ball moves 7.5 m in a tick. `Physics.step()` returns the ball's path through them, and touches and line crossings are checked along that path, not only at the end of the tick. A player who touches the ball partway through a tick takes it at that point and has it for the rest of the tick; he kicks on a later tick.
+
+**Duels:** after movement and touches, the nearest defender who is tackling within reach contests the ball with the carrier. A carrier taking someone on, or running into an opponent in his way, also starts a duel; a keeper can win one at an attacker's feet. There is at most one duel per carrier per tick, and none while a keeper holds the ball in his hands.
 
 **Logging passes and restarts:** a `PASS` event is logged once the pass is completed, intercepted or out, with the position it was kicked from. Kick-offs log `KICK_OFF`; every other restart logs `RESTART` with its type in `fromSetPiece` and its taker, when it's taken. The clock starts each half at its kick-off, not while players walk into position.
 

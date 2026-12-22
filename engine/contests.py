@@ -6,7 +6,9 @@ import math
 from dataclasses import dataclass
 
 from engine import constants as c
+from engine.actions import Dribble, DribbleMove, Tackle, TackleKind
 from engine.attributes import AttributeModel
+from engine.events import DuelOutcome
 from engine.keeper import clamp_chance
 from engine.pitch import Pitch
 from engine.referee import Referee
@@ -109,16 +111,34 @@ class ContestResolver:
         return AerialOutcome(winner, loser)
 
     def resolve_touch(
-        self, p: PlayerInMatch, ball_speed: float, rng: SeededRng, is_aerial: bool = False
+        self,
+        p: PlayerInMatch,
+        ball_speed: float,
+        rng: SeededRng,
+        is_aerial: bool = False,
+        pressure: float = 0.0,
     ) -> bool:
-        """Whether he brings the ball under control. Pressure joins in milestone 5."""
-        chance = (
-            c.CONTROL_CHANCE
-            + self._attributes.success_shift(self._attributes.ball_control(p))
-            - c.CONTROL_SPEED_PENALTY * max(0.0, ball_speed - c.EASY_BALL_SPEED)
-            - (c.AERIAL_CONTROL_PENALTY if is_aerial else 0.0)
+        """Whether he brings the ball under control."""
+        return rng.random() < control_chance(
+            self._attributes, p, ball_speed, is_aerial, pressure
         )
-        return rng.random() < clamp_chance(chance)
+
+    def resolve_duel(
+        self,
+        attacker: PlayerInMatch,
+        defender: PlayerInMatch,
+        rng: SeededRng,
+    ) -> DuelOutcome:
+        """A tackle or a take-on, settled by both players' skills and what each is trying."""
+        roll = rng.random()
+        move = attacker.intent.move if isinstance(attacker.intent, Dribble) else DribbleMove.CARRY
+        tackle = defender.intent
+        slides = isinstance(tackle, Tackle) and tackle.kind is TackleKind.SLIDING
+        wins = duel_chance(self._attributes, attacker, defender, move, slides)
+        if roll < wins:
+            return DuelOutcome.ATTACKER_WINS
+        loose = (1 - wins) * c.DUEL_LOOSE_SHARE
+        return DuelOutcome.BALL_LOOSE if roll < wins + loose else DuelOutcome.DEFENDER_WINS_BALL
 
     def blocks_shot(self, p: PlayerInMatch, here: Vec2, a: Vec3, b: Vec3) -> bool:
         """Whether a shot passes close enough for him to get in the way."""
@@ -166,6 +186,40 @@ class ContestResolver:
             ):
                 near.append(p)
         return near
+
+
+def control_chance(
+    attributes: AttributeModel,
+    p: PlayerInMatch,
+    ball_speed: float,
+    is_aerial: bool,
+    pressure: float,
+) -> float:
+    return clamp_chance(
+        c.CONTROL_CHANCE
+        + attributes.success_shift(attributes.ball_control(p))
+        - c.CONTROL_SPEED_PENALTY * max(0.0, ball_speed - c.EASY_BALL_SPEED)
+        - (c.AERIAL_CONTROL_PENALTY if is_aerial else 0.0)
+        - c.PRESSURE_TOUCH_PENALTY * pressure
+    )
+
+
+def duel_chance(
+    attributes: AttributeModel,
+    attacker: PlayerInMatch,
+    defender: PlayerInMatch,
+    move: DribbleMove,
+    slides: bool = False,
+) -> float:
+    """The attacker's chance of keeping the ball."""
+    edge = c.DUEL_ATTACKER_EDGE + c.DUEL_PER_POINT * (
+        attributes.duel_attack(attacker) - attributes.duel_defence(defender)
+    )
+    if move is DribbleMove.SKILL_MOVE:
+        edge += c.SKILL_MOVE_EDGE
+    if slides:
+        edge += c.SLIDING_EDGE
+    return clamp_chance(1 / (1 + math.exp(-edge)))
 
 
 def closest_on(player: Vec2, a: Vec3, b: Vec3) -> float:

@@ -16,6 +16,7 @@ class EventType(Enum):
 
     PASS = "PASS"
     SHOT = "SHOT"
+    TACKLE = "TACKLE"
     INTERCEPTION = "INTERCEPTION"
     AERIAL_DUEL = "AERIAL_DUEL"
     OFFSIDE = "OFFSIDE"
@@ -43,6 +44,14 @@ class ShotOutcome(Enum):
     POST = "POST"
 
 
+class DuelOutcome(Enum):
+    """From the attacker's side. Fouls join in milestone 7a."""
+
+    ATTACKER_WINS = "ATTACKER_WINS"
+    DEFENDER_WINS_BALL = "DEFENDER_WINS_BALL"
+    BALL_LOOSE = "BALL_LOOSE"
+
+
 class GoalOutcome(Enum):
     GOAL = "GOAL"
     OWN_GOAL = "OWN_GOAL"
@@ -54,7 +63,7 @@ class MatchEvent:
     type: EventType
     player_id: int | None = None
     target_id: int | None = None  # a pass's intended receiver, or the loser of a duel
-    outcome: PassOutcome | ShotOutcome | GoalOutcome | None = None
+    outcome: PassOutcome | ShotOutcome | GoalOutcome | DuelOutcome | None = None
     position: Vec2 | None = None  # for a pass, where it was kicked
     reason: str | None = None  # the period's name, or how a shot was saved
     from_set_piece: RestartType | None = None

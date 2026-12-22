@@ -32,12 +32,19 @@ class Technical(_AttributeGroup):
     finishing: int
     heading: int
     first_touch: int
+    dribbling: int
+    tackling: int
+    marking: int
     technique: int
 
 
 @dataclass(frozen=True)
 class Mental(_AttributeGroup):
     anticipation: int
+    decisions: int
+    vision: int
+    composure: int
+    flair: int
 
 
 @dataclass(frozen=True)
@@ -45,6 +52,7 @@ class Physical(_AttributeGroup):
     pace: int
     acceleration: int
     agility: int
+    balance: int
     strength: int
     jumping_reach: int
     stamina: int
