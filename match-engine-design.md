@@ -2552,7 +2552,7 @@ opt status is DEAD_BALL
   E->>R: performPendingSubs(state, log)
   E->>TC: applySetPiecePlan(both teams): jobs, defensive scheme, wall
   E->>R: enforceDistances, isRestartReady(state), advance restart phase
-  R-->>E: ready or not; only the taker may act once ready
+  R-->>E: ready or not, and only the taker may act once ready
 end
 E->>E: on possession change: PossessionTracker, TransitionEvaluator starts or ends a transition
 E->>TC: assign(team, state) for both teams
