@@ -8,110 +8,160 @@ home:
       name: Tom Harwick
       slot: 1
       match_fitness: 0.97
-      technical: {passing: 10, first_touch: 12, technique: 11}
+      height_cm: 190
+      preferred_foot: RIGHT
+      weak_foot: 11
+      technical: {passing: 10, crossing: 5, finishing: 5, heading: 7, first_touch: 12, technique: 11}
       mental: {anticipation: 14}
-      physical: {pace: 12, acceleration: 9, agility: 12, stamina: 10, natural_fitness: 15}
+      physical: {pace: 12, acceleration: 9, agility: 12, strength: 13, jumping_reach: 12, stamina: 10, natural_fitness: 15}
+      goalkeeping: {reflexes: 16, handling: 12, aerial_reach: 11}
     - id: 2
       name: Eli Marsh
       slot: 2
       match_fitness: 0.95
-      technical: {passing: 12, first_touch: 12, technique: 13}
+      height_cm: 180
+      preferred_foot: RIGHT
+      weak_foot: 14
+      technical: {passing: 12, crossing: 15, finishing: 10, heading: 9, first_touch: 12, technique: 13}
       mental: {anticipation: 15}
-      physical: {pace: 16, acceleration: 15, agility: 16, stamina: 14, natural_fitness: 14}
+      physical: {pace: 16, acceleration: 15, agility: 16, strength: 10, jumping_reach: 12, stamina: 14, natural_fitness: 14}
     - id: 3
       name: Dan Copeland
       slot: 3
       match_fitness: 1.0
-      technical: {passing: 9, first_touch: 10, technique: 9}
+      height_cm: 187
+      preferred_foot: RIGHT
+      weak_foot: 9
+      technical: {passing: 9, crossing: 7, finishing: 7, heading: 14, first_touch: 10, technique: 9}
       mental: {anticipation: 13}
-      physical: {pace: 11, acceleration: 10, agility: 11, stamina: 13, natural_fitness: 16}
+      physical: {pace: 11, acceleration: 10, agility: 11, strength: 17, jumping_reach: 17, stamina: 13, natural_fitness: 16}
     - id: 4
       name: Ross Tilley
       slot: 4
       match_fitness: 0.93
-      technical: {passing: 11, first_touch: 11, technique: 8}
+      height_cm: 187
+      preferred_foot: RIGHT
+      weak_foot: 12
+      technical: {passing: 11, crossing: 8, finishing: 7, heading: 13, first_touch: 11, technique: 8}
       mental: {anticipation: 13}
-      physical: {pace: 13, acceleration: 9, agility: 9, stamina: 12, natural_fitness: 15}
+      physical: {pace: 13, acceleration: 9, agility: 9, strength: 15, jumping_reach: 15, stamina: 12, natural_fitness: 15}
     - id: 5
       name: Owen Pryce
       slot: 5
       match_fitness: 1.0
-      technical: {passing: 15, first_touch: 14, technique: 13}
+      height_cm: 177
+      preferred_foot: LEFT
+      weak_foot: 15
+      technical: {passing: 15, crossing: 12, finishing: 7, heading: 11, first_touch: 14, technique: 13}
       mental: {anticipation: 13}
-      physical: {pace: 15, acceleration: 17, agility: 15, stamina: 13, natural_fitness: 13}
+      physical: {pace: 15, acceleration: 17, agility: 15, strength: 12, jumping_reach: 11, stamina: 13, natural_fitness: 13}
     - id: 6
       name: Jude Farrow
       slot: 6
       match_fitness: 0.97
-      technical: {passing: 16, first_touch: 15, technique: 15}
+      height_cm: 184
+      preferred_foot: RIGHT
+      weak_foot: 10
+      technical: {passing: 16, crossing: 9, finishing: 11, heading: 14, first_touch: 15, technique: 15}
       mental: {anticipation: 16}
-      physical: {pace: 10, acceleration: 12, agility: 12, stamina: 18, natural_fitness: 16}
+      physical: {pace: 10, acceleration: 12, agility: 12, strength: 13, jumping_reach: 11, stamina: 18, natural_fitness: 16}
     - id: 7
       name: Callum Voss
       slot: 7
       match_fitness: 0.95
-      technical: {passing: 14, first_touch: 14, technique: 16}
+      height_cm: 183
+      preferred_foot: RIGHT
+      weak_foot: 13
+      technical: {passing: 14, crossing: 10, finishing: 11, heading: 10, first_touch: 14, technique: 16}
       mental: {anticipation: 15}
-      physical: {pace: 13, acceleration: 15, agility: 13, stamina: 16, natural_fitness: 15}
+      physical: {pace: 13, acceleration: 15, agility: 13, strength: 11, jumping_reach: 13, stamina: 16, natural_fitness: 15}
     - id: 8
       name: Niall Brody
       slot: 8
       match_fitness: 1.0
-      technical: {passing: 14, first_touch: 13, technique: 13}
+      height_cm: 181
+      preferred_foot: RIGHT
+      weak_foot: 8
+      technical: {passing: 14, crossing: 13, finishing: 12, heading: 10, first_touch: 13, technique: 13}
       mental: {anticipation: 14}
-      physical: {pace: 12, acceleration: 14, agility: 14, stamina: 18, natural_fitness: 14}
+      physical: {pace: 12, acceleration: 14, agility: 14, strength: 10, jumping_reach: 11, stamina: 18, natural_fitness: 14}
     - id: 9
       name: Theo Lancey
       slot: 9
       match_fitness: 0.93
-      technical: {passing: 13, first_touch: 13, technique: 14}
+      height_cm: 177
+      preferred_foot: RIGHT
+      weak_foot: 11
+      technical: {passing: 13, crossing: 16, finishing: 11, heading: 7, first_touch: 13, technique: 14}
       mental: {anticipation: 11}
-      physical: {pace: 15, acceleration: 16, agility: 15, stamina: 14, natural_fitness: 13}
+      physical: {pace: 15, acceleration: 16, agility: 15, strength: 11, jumping_reach: 11, stamina: 14, natural_fitness: 13}
     - id: 10
       name: Marcus Dell
       slot: 10
       match_fitness: 1.0
-      technical: {passing: 14, first_touch: 15, technique: 15}
+      height_cm: 176
+      preferred_foot: LEFT
+      weak_foot: 14
+      technical: {passing: 14, crossing: 14, finishing: 11, heading: 10, first_touch: 15, technique: 15}
       mental: {anticipation: 10}
-      physical: {pace: 19, acceleration: 18, agility: 14, stamina: 12, natural_fitness: 12}
+      physical: {pace: 19, acceleration: 18, agility: 14, strength: 12, jumping_reach: 9, stamina: 12, natural_fitness: 12}
     - id: 11
       name: Sam Whitlock
       slot: 11
       match_fitness: 0.97
-      technical: {passing: 13, first_touch: 16, technique: 15}
+      height_cm: 187
+      preferred_foot: RIGHT
+      weak_foot: 9
+      technical: {passing: 13, crossing: 9, finishing: 13, heading: 14, first_touch: 16, technique: 15}
       mental: {anticipation: 13}
-      physical: {pace: 15, acceleration: 15, agility: 16, stamina: 13, natural_fitness: 11}
+      physical: {pace: 15, acceleration: 15, agility: 16, strength: 14, jumping_reach: 13, stamina: 13, natural_fitness: 11}
   bench:
     - id: 12
       name: Ben Arden
       match_fitness: 0.95
-      technical: {passing: 10, first_touch: 12, technique: 11}
+      height_cm: 190
+      preferred_foot: RIGHT
+      weak_foot: 12
+      technical: {passing: 10, crossing: 5, finishing: 5, heading: 7, first_touch: 12, technique: 11}
       mental: {anticipation: 14}
-      physical: {pace: 12, acceleration: 9, agility: 12, stamina: 10, natural_fitness: 15}
+      physical: {pace: 12, acceleration: 9, agility: 12, strength: 13, jumping_reach: 12, stamina: 10, natural_fitness: 15}
+      goalkeeping: {reflexes: 16, handling: 12, aerial_reach: 11}
     - id: 13
       name: Lewis Croft
       match_fitness: 1.0
-      technical: {passing: 10, first_touch: 10, technique: 10}
+      height_cm: 189
+      preferred_foot: RIGHT
+      weak_foot: 15
+      technical: {passing: 10, crossing: 9, finishing: 9, heading: 14, first_touch: 10, technique: 10}
       mental: {anticipation: 16}
-      physical: {pace: 13, acceleration: 11, agility: 12, stamina: 12, natural_fitness: 14}
+      physical: {pace: 13, acceleration: 11, agility: 12, strength: 14, jumping_reach: 16, stamina: 12, natural_fitness: 14}
     - id: 14
       name: Harvey Stone
       match_fitness: 0.93
-      technical: {passing: 11, first_touch: 12, technique: 12}
+      height_cm: 178
+      preferred_foot: RIGHT
+      weak_foot: 10
+      technical: {passing: 11, crossing: 13, finishing: 8, heading: 9, first_touch: 12, technique: 12}
       mental: {anticipation: 12}
-      physical: {pace: 14, acceleration: 14, agility: 15, stamina: 15, natural_fitness: 16}
+      physical: {pace: 14, acceleration: 14, agility: 15, strength: 13, jumping_reach: 13, stamina: 15, natural_fitness: 16}
     - id: 15
       name: Finn Rudd
       match_fitness: 1.0
-      technical: {passing: 15, first_touch: 14, technique: 12}
+      height_cm: 180
+      preferred_foot: RIGHT
+      weak_foot: 13
+      technical: {passing: 15, crossing: 13, finishing: 11, heading: 8, first_touch: 14, technique: 12}
       mental: {anticipation: 13}
-      physical: {pace: 14, acceleration: 11, agility: 13, stamina: 15, natural_fitness: 16}
+      physical: {pace: 14, acceleration: 11, agility: 13, strength: 12, jumping_reach: 11, stamina: 15, natural_fitness: 16}
     - id: 16
       name: Max Ellery
       match_fitness: 0.97
-      technical: {passing: 14, first_touch: 15, technique: 14}
+      height_cm: 183
+      preferred_foot: RIGHT
+      weak_foot: 8
+      technical: {passing: 14, crossing: 8, finishing: 14, heading: 15, first_touch: 15, technique: 14}
       mental: {anticipation: 13}
-      physical: {pace: 15, acceleration: 17, agility: 15, stamina: 10, natural_fitness: 12}
+      physical: {pace: 15, acceleration: 17, agility: 15, strength: 15, jumping_reach: 14, stamina: 10, natural_fitness: 12}
 away:
   name: Northgate Athletic
   formation: 4-4-2
@@ -121,107 +171,157 @@ away:
       name: Luca Ferrand
       slot: 1
       match_fitness: 0.97
-      technical: {passing: 9, first_touch: 9, technique: 10}
+      height_cm: 191
+      preferred_foot: RIGHT
+      weak_foot: 15
+      technical: {passing: 9, crossing: 8, finishing: 6, heading: 5, first_touch: 9, technique: 10}
       mental: {anticipation: 14}
-      physical: {pace: 11, acceleration: 10, agility: 14, stamina: 9, natural_fitness: 13}
+      physical: {pace: 11, acceleration: 10, agility: 14, strength: 12, jumping_reach: 15, stamina: 9, natural_fitness: 13}
+      goalkeeping: {reflexes: 15, handling: 13, aerial_reach: 12}
     - id: 102
       name: Pietro Salvi
       slot: 2
       match_fitness: 0.95
-      technical: {passing: 11, first_touch: 12, technique: 12}
+      height_cm: 178
+      preferred_foot: RIGHT
+      weak_foot: 10
+      technical: {passing: 11, crossing: 13, finishing: 8, heading: 9, first_touch: 12, technique: 12}
       mental: {anticipation: 12}
-      physical: {pace: 14, acceleration: 14, agility: 15, stamina: 15, natural_fitness: 16}
+      physical: {pace: 14, acceleration: 14, agility: 15, strength: 13, jumping_reach: 13, stamina: 15, natural_fitness: 16}
     - id: 103
       name: Andre Molnar
       slot: 3
       match_fitness: 1.0
-      technical: {passing: 11, first_touch: 11, technique: 8}
+      height_cm: 187
+      preferred_foot: RIGHT
+      weak_foot: 13
+      technical: {passing: 11, crossing: 8, finishing: 7, heading: 13, first_touch: 11, technique: 8}
       mental: {anticipation: 13}
-      physical: {pace: 13, acceleration: 9, agility: 9, stamina: 12, natural_fitness: 15}
+      physical: {pace: 13, acceleration: 9, agility: 9, strength: 15, jumping_reach: 15, stamina: 12, natural_fitness: 15}
     - id: 104
       name: Viktor Hale
       slot: 4
       match_fitness: 0.93
-      technical: {passing: 13, first_touch: 12, technique: 10}
+      height_cm: 186
+      preferred_foot: RIGHT
+      weak_foot: 8
+      technical: {passing: 13, crossing: 6, finishing: 6, heading: 16, first_touch: 12, technique: 10}
       mental: {anticipation: 14}
-      physical: {pace: 12, acceleration: 13, agility: 11, stamina: 11, natural_fitness: 13}
+      physical: {pace: 12, acceleration: 13, agility: 11, strength: 16, jumping_reach: 15, stamina: 11, natural_fitness: 13}
     - id: 105
       name: Joao Brandt
       slot: 5
       match_fitness: 1.0
-      technical: {passing: 15, first_touch: 14, technique: 15}
+      height_cm: 180
+      preferred_foot: LEFT
+      weak_foot: 11
+      technical: {passing: 15, crossing: 12, finishing: 10, heading: 12, first_touch: 14, technique: 15}
       mental: {anticipation: 14}
-      physical: {pace: 14, acceleration: 15, agility: 14, stamina: 17, natural_fitness: 15}
+      physical: {pace: 14, acceleration: 15, agility: 14, strength: 10, jumping_reach: 10, stamina: 17, natural_fitness: 15}
     - id: 106
       name: Mateo Quill
       slot: 6
       match_fitness: 0.97
-      technical: {passing: 14, first_touch: 14, technique: 16}
+      height_cm: 183
+      preferred_foot: RIGHT
+      weak_foot: 14
+      technical: {passing: 14, crossing: 10, finishing: 11, heading: 10, first_touch: 14, technique: 16}
       mental: {anticipation: 15}
-      physical: {pace: 13, acceleration: 15, agility: 13, stamina: 16, natural_fitness: 15}
+      physical: {pace: 13, acceleration: 15, agility: 13, strength: 11, jumping_reach: 13, stamina: 16, natural_fitness: 15}
     - id: 107
       name: Stefan Orlov
       slot: 7
       match_fitness: 0.95
-      technical: {passing: 14, first_touch: 13, technique: 13}
+      height_cm: 181
+      preferred_foot: RIGHT
+      weak_foot: 9
+      technical: {passing: 14, crossing: 13, finishing: 12, heading: 10, first_touch: 13, technique: 13}
       mental: {anticipation: 14}
-      physical: {pace: 12, acceleration: 14, agility: 14, stamina: 18, natural_fitness: 14}
+      physical: {pace: 12, acceleration: 14, agility: 14, strength: 10, jumping_reach: 11, stamina: 18, natural_fitness: 14}
     - id: 108
       name: Hugo Peltier
       slot: 8
       match_fitness: 1.0
-      technical: {passing: 13, first_touch: 13, technique: 14}
+      height_cm: 177
+      preferred_foot: RIGHT
+      weak_foot: 12
+      technical: {passing: 13, crossing: 16, finishing: 11, heading: 7, first_touch: 13, technique: 14}
       mental: {anticipation: 11}
-      physical: {pace: 15, acceleration: 16, agility: 15, stamina: 14, natural_fitness: 13}
+      physical: {pace: 15, acceleration: 16, agility: 15, strength: 11, jumping_reach: 11, stamina: 14, natural_fitness: 13}
     - id: 109
       name: Rafael Durant
       slot: 9
       match_fitness: 0.93
-      technical: {passing: 14, first_touch: 15, technique: 15}
+      height_cm: 176
+      preferred_foot: LEFT
+      weak_foot: 15
+      technical: {passing: 14, crossing: 14, finishing: 11, heading: 10, first_touch: 15, technique: 15}
       mental: {anticipation: 10}
-      physical: {pace: 19, acceleration: 18, agility: 14, stamina: 12, natural_fitness: 12}
+      physical: {pace: 19, acceleration: 18, agility: 14, strength: 12, jumping_reach: 9, stamina: 12, natural_fitness: 12}
     - id: 110
       name: Emil Castell
       slot: 10
       match_fitness: 1.0
-      technical: {passing: 13, first_touch: 16, technique: 15}
+      height_cm: 187
+      preferred_foot: RIGHT
+      weak_foot: 10
+      technical: {passing: 13, crossing: 9, finishing: 13, heading: 14, first_touch: 16, technique: 15}
       mental: {anticipation: 13}
-      physical: {pace: 15, acceleration: 15, agility: 16, stamina: 13, natural_fitness: 11}
+      physical: {pace: 15, acceleration: 15, agility: 16, strength: 14, jumping_reach: 13, stamina: 13, natural_fitness: 11}
     - id: 111
       name: Nico Varga
       slot: 11
       match_fitness: 0.97
-      technical: {passing: 12, first_touch: 16, technique: 15}
+      height_cm: 185
+      preferred_foot: RIGHT
+      weak_foot: 13
+      technical: {passing: 12, crossing: 8, finishing: 16, heading: 15, first_touch: 16, technique: 15}
       mental: {anticipation: 15}
-      physical: {pace: 17, acceleration: 14, agility: 14, stamina: 12, natural_fitness: 15}
+      physical: {pace: 17, acceleration: 14, agility: 14, strength: 14, jumping_reach: 12, stamina: 12, natural_fitness: 15}
   bench:
     - id: 112
       name: Pavel Lindt
       match_fitness: 0.95
-      technical: {passing: 9, first_touch: 9, technique: 10}
+      height_cm: 191
+      preferred_foot: RIGHT
+      weak_foot: 8
+      technical: {passing: 9, crossing: 8, finishing: 6, heading: 5, first_touch: 9, technique: 10}
       mental: {anticipation: 14}
-      physical: {pace: 11, acceleration: 10, agility: 14, stamina: 9, natural_fitness: 13}
+      physical: {pace: 11, acceleration: 10, agility: 14, strength: 12, jumping_reach: 15, stamina: 9, natural_fitness: 13}
+      goalkeeping: {reflexes: 15, handling: 13, aerial_reach: 12}
     - id: 113
       name: Dario Fenn
       match_fitness: 1.0
-      technical: {passing: 9, first_touch: 10, technique: 9}
+      height_cm: 187
+      preferred_foot: RIGHT
+      weak_foot: 11
+      technical: {passing: 9, crossing: 7, finishing: 7, heading: 14, first_touch: 10, technique: 9}
       mental: {anticipation: 13}
-      physical: {pace: 11, acceleration: 10, agility: 11, stamina: 13, natural_fitness: 16}
+      physical: {pace: 11, acceleration: 10, agility: 11, strength: 17, jumping_reach: 17, stamina: 13, natural_fitness: 16}
     - id: 114
       name: Oscar Belmar
       match_fitness: 0.93
-      technical: {passing: 13, first_touch: 13, technique: 11}
+      height_cm: 178
+      preferred_foot: RIGHT
+      weak_foot: 14
+      technical: {passing: 13, crossing: 14, finishing: 8, heading: 8, first_touch: 13, technique: 11}
       mental: {anticipation: 12}
-      physical: {pace: 16, acceleration: 13, agility: 13, stamina: 14, natural_fitness: 15}
+      physical: {pace: 16, acceleration: 13, agility: 13, strength: 11, jumping_reach: 11, stamina: 14, natural_fitness: 15}
     - id: 115
       name: Ivan Rooke
       match_fitness: 1.0
-      technical: {passing: 17, first_touch: 15, technique: 14}
+      height_cm: 179
+      preferred_foot: RIGHT
+      weak_foot: 9
+      technical: {passing: 17, crossing: 11, finishing: 10, heading: 11, first_touch: 15, technique: 14}
       mental: {anticipation: 14}
-      physical: {pace: 13, acceleration: 15, agility: 15, stamina: 14, natural_fitness: 14}
+      physical: {pace: 13, acceleration: 15, agility: 15, strength: 13, jumping_reach: 11, stamina: 14, natural_fitness: 14}
     - id: 116
       name: Milan Teague
       match_fitness: 0.97
-      technical: {passing: 14, first_touch: 15, technique: 16}
+      height_cm: 186
+      preferred_foot: RIGHT
+      weak_foot: 12
+      technical: {passing: 14, crossing: 8, finishing: 17, heading: 16, first_touch: 15, technique: 16}
       mental: {anticipation: 14}
-      physical: {pace: 14, acceleration: 15, agility: 14, stamina: 14, natural_fitness: 14}
+      physical: {pace: 14, acceleration: 15, agility: 14, strength: 13, jumping_reach: 13, stamina: 14, natural_fitness: 14}

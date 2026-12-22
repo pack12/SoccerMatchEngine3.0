@@ -1,4 +1,4 @@
-# Soccer match engine design (v27)
+# Soccer match engine design (v28)
 
 > **Purpose:** The match engine takes two teams, their lineups, their tactics and a seed. It simulates 90 minutes tick by tick, with players deciding and moving and the ball following physics. It produces a result, stats and an event log, and a renderer can watch it live.
 
@@ -46,6 +46,7 @@
 | v25 | Milestone 1 build | `MatchState.players()` is derived from both teams' `onPitch` (sorted by id), not stored; `Tactic.anchorFor` takes the player, since it needs his settings |
 | v26 | Milestone 2 build | 10 physics substeps per tick, with contacts checked along the ball's path; `predictBall` takes the ball; attributes on a 1-20 scale; `PlayerInMatch.desiredVelocity`, `MoveTo.intensity`, and top speed, acceleration, braking, drain and recovery on `AttributeModel` |
 | v27 | Milestone 3 build | `RESTART` event; `PASS` logged once its outcome is known; `GROUND` delivery and `Pass.delivery`; a touch partway through a tick takes effect at that point; `MatchState.tick` and `Restart.taker`; the clock waits for each half's kick-off; `Physics.predictPath` |
+| v28 | Milestone 4 build | `ShotOutcome`, with `SHOT` logged once it's known; `SaveOutcome` returned by `KeeperResolver`; own goals; `weakFoot` on the 1-20 scale; a deflection doesn't cancel offside |
 
 ---
 
@@ -853,10 +854,24 @@ class ContestResolver {
   -buildHandballContext(p, ball, state) HandballContext
 }
 class KeeperResolver {
-  +resolveSave(gk, ball, rng)
-  +resolveClaim(gk, ball, rng)
+  +resolveSave(gk, ball, rng) SaveOutcome
+  +resolveClaim(gk, ball, rng) SaveOutcome
   +resolvePunch(gk, ball, rng)
   +resolvePenalty(taker, gk, aim, dive, context, rng) PenaltyOutcome
+}
+class SaveOutcome {
+  <<enumeration>>
+  CAUGHT
+  PARRIED
+  BEATEN
+}
+class ShotOutcome {
+  <<enumeration>>
+  GOAL
+  SAVED
+  BLOCKED
+  OFF_TARGET
+  POST
 }
 class DuelOutcome {
   <<enumeration>>
@@ -990,6 +1005,7 @@ Tackle --> TackleKind
 ActionResolver *-- KickResolver
 ActionResolver *-- ContestResolver
 ActionResolver *-- KeeperResolver
+KeeperResolver ..> SaveOutcome : returns
 KickResolver ..> KickOutcome : returns
 KickResolver --> XgModel : on Shoot
 ContestResolver --> XgModel : on Header
@@ -1165,7 +1181,7 @@ Steering ..> AttributeModel : pace, acceleration
 ConditionModel ..> AttributeModel : stamina
 ```
 
-**Scale:** every attribute is a whole number from 1 (worst) to 20 (best).
+**Scale:** every attribute, and `weakFoot`, is a whole number from 1 (worst) to 20 (best).
 
 **Which attributes affect which step**
 
@@ -2548,6 +2564,10 @@ FULL_TIME --> [*] : build MatchResult
 **Substeps:** each 0.25 s tick has 10 physics substeps of 0.025 s, because a 30 m/s ball moves 7.5 m in a tick. `Physics.step()` returns the ball's path through them, and touches and line crossings are checked along that path, not only at the end of the tick. A player who touches the ball partway through a tick takes it at that point and has it for the rest of the tick; he kicks on a later tick.
 
 **Logging passes and restarts:** a `PASS` event is logged once the pass is completed, intercepted or out, with the position it was kicked from. Kick-offs log `KICK_OFF`; every other restart logs `RESTART` with its type in `fromSetPiece` and its taker, when it's taken. The clock starts each half at its kick-off, not while players walk into position.
+
+**Logging shots and goals:** a `SHOT` event is logged once its outcome is known: goal, saved, blocked, off target or post. A shot that is deflected, parried or comes off the frame and still goes in counts as a goal for the shooter. A `GOAL` event names the scorer; if the ball was last played by the conceding team and no shot was in progress, its outcome is `OWN_GOAL`.
+
+**Offside and deflections:** a defender deliberately playing the ball cancels a pending offside. A deflection, a block or a save does not.
 
 ```mermaid
 sequenceDiagram

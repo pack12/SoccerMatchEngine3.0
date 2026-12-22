@@ -17,7 +17,7 @@ def test_stats_match_a_hand_written_log():
             MatchEvent(10, EventType.KICK_OFF, player_id=11),
             MatchEvent(15, pass_, player_id=11, outcome=done),
             MatchEvent(30, pass_, player_id=7, outcome=PassOutcome.INTERCEPTED),
-            MatchEvent(30, EventType.INTERCEPTION, player_id=104),
+            MatchEvent(30, EventType.INTERCEPTION, player_id=104, target_id=7),
             MatchEvent(40, pass_, player_id=104, outcome=PassOutcome.OUT),
             MatchEvent(  # ten ticks out of play, which count for nobody
                 50, EventType.RESTART, player_id=2, from_set_piece=RestartType.THROW_IN

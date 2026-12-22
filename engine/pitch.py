@@ -22,6 +22,16 @@ class Rect:
 
 
 @dataclass(frozen=True)
+class Exit:
+    """The moment a ball path left the pitch."""
+
+    piece: int  # index into the path
+    at: Vec3  # the ball's position as it fully crossed
+    on_line: Vec2
+    over_goal_line: bool
+
+
+@dataclass(frozen=True)
 class Pitch:
     length: float = c.PITCH_LENGTH
     width: float = c.PITCH_WIDTH
@@ -37,11 +47,10 @@ class Pitch:
     def goal_areas(self) -> tuple[Rect, Rect]:
         return self._areas(c.GOAL_AREA_DEPTH, c.GOAL_AREA_WIDTH)
 
-    def exit_point(self, path: list[Vec3]) -> tuple[int, Vec2, bool] | None:
+    def exit_point(self, path: list[Vec3]) -> Exit | None:
         """Where a ball path first leaves the pitch, or None if it stays in.
 
-        Returns the index of the path piece, the point on the line, and whether it was a
-        goal line. The whole ball must cross, so the lines are pushed out by its radius.
+        The whole ball must cross, so the lines are pushed out by its radius.
         """
         limit_x = self.length / 2 + c.BALL_RADIUS
         limit_y = self.width / 2 + c.BALL_RADIUS
@@ -51,15 +60,39 @@ class Pitch:
                 continue
             share_x = _crossing_share(a.x, b.x, limit_x)
             share_y = _crossing_share(a.y, b.y, limit_y)
-            over_goal_line = share_x <= share_y
             at = a + (b - a) * min(share_x, share_y)
             half_length, half_width = self.length / 2, self.width / 2
-            point = Vec2(
+            on_line = Vec2(
                 max(-half_length, min(half_length, at.x)),
                 max(-half_width, min(half_width, at.y)),
             )
-            return i, point, over_goal_line
+            return Exit(i, at, on_line, over_goal_line=share_x <= share_y)
         return None
+
+    def is_goal(self, left: Exit) -> bool:
+        """Whether the ball crossed between the posts and under the bar."""
+        return (
+            left.over_goal_line
+            and abs(left.at.y) < c.GOAL_WIDTH / 2
+            and left.at.z < c.GOAL_HEIGHT
+        )
+
+    def frame_hit(self, a: Vec3, b: Vec3) -> tuple[Vec3, bool] | None:
+        """Where a straight ball path strikes a goal's frame, and whether it was the bar."""
+        line = self.length / 2
+        if abs(b.x) <= line or abs(a.x) >= line:
+            return None
+        at = a + (b - a) * _crossing_share(a.x, b.x, line)
+        half_goal = c.GOAL_WIDTH / 2
+        near = c.BALL_RADIUS + c.FRAME_THICKNESS / 2
+        beside = abs(abs(at.y) - half_goal) <= near and at.z <= c.GOAL_HEIGHT + near
+        bar = abs(at.z - c.GOAL_HEIGHT) <= near and abs(at.y) <= half_goal
+        return (at, bar and not beside) if beside or bar else None
+
+    def is_in_own_box(self, spot: Vec2, attacking_direction: int) -> bool:
+        """Whether `spot` is in the penalty area a team attacking this way defends."""
+        area = self.penalty_areas[0 if attacking_direction > 0 else 1]
+        return area.min_x <= spot.x <= area.max_x and area.min_y <= spot.y <= area.max_y
 
     def _areas(self, depth: float, width: float) -> tuple[Rect, Rect]:
         """The matching boxes at the -x and +x ends."""

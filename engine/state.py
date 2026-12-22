@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import Enum
 
@@ -25,6 +26,7 @@ class RestartType(Enum):
     CORNER = "CORNER"
     GOAL_KICK = "GOAL_KICK"
     THROW_IN = "THROW_IN"
+    INDIRECT_FREE_KICK = "INDIRECT_FREE_KICK"
 
 
 class RestartPhase(Enum):
@@ -38,6 +40,7 @@ class RestartPhase(Enum):
 class PlayType(Enum):
     DELIBERATE_KICK = "DELIBERATE_KICK"
     THROW_IN = "THROW_IN"
+    HEADER = "HEADER"
     DEFLECTION = "DEFLECTION"
 
 
@@ -104,6 +107,19 @@ class MatchState:
     restart: Restart | None = None
     ball_owner: PlayerInMatch | None = None
     team_in_possession: Team | None = None
+
+    def offside_line(self, team: Team) -> float:
+        """How far forward `team` may be, in metres past halfway toward their target goal.
+
+        That's the furthest forward of the ball, the second-last opponent and halfway.
+        """
+        forward = self.attacking_direction[team]
+        opponents = sorted(
+            (p.position.x * forward for p in self.teams[self.opponent(team)].on_pitch),
+            reverse=True,
+        )
+        second_last = opponents[1] if len(opponents) > 1 else -math.inf
+        return max(0.0, self.ball.position.x * forward, second_last)
 
     def opponent(self, team: Team) -> Team:
         return next(t for t in self.teams if t is not team)

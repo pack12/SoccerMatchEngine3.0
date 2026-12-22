@@ -32,9 +32,15 @@ def main() -> None:
     rows = [("Possession", [f"{result.stats.possession(t):.0%}" for t in (home, away)])]
     teams = [result.stats.teams[t] for t in (home, away)]
     rows += [
+        ("Shots", [t.shots for t in teams]),
+        ("On target", [t.shots_on_target for t in teams]),
+        ("xG", [f"{t.xg:.2f}" for t in teams]),
         ("Passes", [t.passes for t in teams]),
         ("Pass completion", [f"{t.pass_completion:.0%}" for t in teams]),
         ("Interceptions", [t.interceptions for t in teams]),
+        ("Crosses", [t.crosses for t in teams]),
+        ("Aerials won", [t.aerial_duels_won for t in teams]),
+        ("Offsides", [t.offsides for t in teams]),
         ("Throw-ins", [t.restarts[RestartType.THROW_IN] for t in teams]),
         ("Corners", [t.restarts[RestartType.CORNER] for t in teams]),
         ("Goal kicks", [t.restarts[RestartType.GOAL_KICK] for t in teams]),

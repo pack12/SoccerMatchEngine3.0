@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass, field, fields
 from enum import Enum
 
-from engine.actions import PassType
+from engine.actions import BodyPart, PassType, ShotTechnique
 from engine.state import RestartType
 from engine.vec import Vec2
 
@@ -15,7 +15,11 @@ class EventType(Enum):
     """Each milestone adds the events it produces."""
 
     PASS = "PASS"
+    SHOT = "SHOT"
     INTERCEPTION = "INTERCEPTION"
+    AERIAL_DUEL = "AERIAL_DUEL"
+    OFFSIDE = "OFFSIDE"
+    GOAL = "GOAL"
     KICK_OFF = "KICK_OFF"
     RESTART = "RESTART"
     PERIOD_START = "PERIOD_START"
@@ -27,7 +31,21 @@ class PassOutcome(Enum):
     COMPLETE = "COMPLETE"
     INTERCEPTED = "INTERCEPTED"
     OUT = "OUT"
+    OFFSIDE = "OFFSIDE"
     INCOMPLETE = "INCOMPLETE"  # he got it back himself, or the half ended
+
+
+class ShotOutcome(Enum):
+    GOAL = "GOAL"
+    SAVED = "SAVED"
+    BLOCKED = "BLOCKED"
+    OFF_TARGET = "OFF_TARGET"
+    POST = "POST"
+
+
+class GoalOutcome(Enum):
+    GOAL = "GOAL"
+    OWN_GOAL = "OWN_GOAL"
 
 
 @dataclass(frozen=True)
@@ -35,13 +53,17 @@ class MatchEvent:
     tick: int
     type: EventType
     player_id: int | None = None
-    target_id: int | None = None  # for a pass, the intended receiver
-    outcome: PassOutcome | None = None
+    target_id: int | None = None  # a pass's intended receiver, or the loser of a duel
+    outcome: PassOutcome | ShotOutcome | GoalOutcome | None = None
     position: Vec2 | None = None  # for a pass, where it was kicked
-    reason: str | None = None  # for period events, the period's name
+    reason: str | None = None  # the period's name, or how a shot was saved
     from_set_piece: RestartType | None = None
     possession_id: int | None = None
     pass_type: PassType | None = None
+    body_part: BodyPart | None = None
+    technique: ShotTechnique | None = None
+    first_time: bool | None = None
+    xg: float | None = None
 
 
 @dataclass

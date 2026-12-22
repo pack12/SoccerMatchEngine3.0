@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
+from enum import Enum
 
 from engine import constants as c
 
@@ -19,9 +20,17 @@ class _AttributeGroup:
                 )
 
 
+class Foot(Enum):
+    LEFT = "LEFT"
+    RIGHT = "RIGHT"
+
+
 @dataclass(frozen=True)
 class Technical(_AttributeGroup):
     passing: int
+    crossing: int
+    finishing: int
+    heading: int
     first_touch: int
     technique: int
 
@@ -36,8 +45,19 @@ class Physical(_AttributeGroup):
     pace: int
     acceleration: int
     agility: int
+    strength: int
+    jumping_reach: int
     stamina: int
     natural_fitness: int
+
+
+@dataclass(frozen=True)
+class Goalkeeping(_AttributeGroup):
+    """Outfield players get the lowest values unless told otherwise."""
+
+    reflexes: int = c.ATTRIBUTE_MIN
+    handling: int = c.ATTRIBUTE_MIN
+    aerial_reach: int = c.ATTRIBUTE_MIN
 
 
 @dataclass(frozen=True)
@@ -47,6 +67,7 @@ class Attributes:
     technical: Technical
     mental: Mental
     physical: Physical
+    goalkeeping: Goalkeeping = Goalkeeping()
 
 
 @dataclass(frozen=True)
@@ -55,3 +76,6 @@ class Player:
     name: str
     match_fitness: float  # 0 to 1: his condition at kick-off
     attributes: Attributes
+    height_cm: int = 181
+    preferred_foot: Foot = Foot.RIGHT
+    weak_foot: int = 10  # 1 to 20

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 from engine import constants as c
 from engine.actions import MoveTo
-from engine.events import EventLog, EventType, MatchEvent
-from engine.pitch import Pitch
+from engine.events import EventLog, EventType, GoalOutcome, MatchEvent
+from engine.pitch import Exit, Pitch
 from engine.possession import PossessionTracker
 from engine.rng import SeededRng
 from engine.setup import Team
@@ -28,7 +29,18 @@ _OPPONENT_DISTANCE = {
     RestartType.CORNER: c.RESTART_DISTANCE,
     RestartType.GOAL_KICK: 0.0,  # the penalty area rule applies instead
     RestartType.THROW_IN: c.THROW_IN_DISTANCE,
+    RestartType.INDIRECT_FREE_KICK: c.RESTART_DISTANCE,
 }
+_NO_OFFSIDE_FROM = (RestartType.THROW_IN, RestartType.CORNER, RestartType.GOAL_KICK)
+
+
+@dataclass(frozen=True)
+class OffsideSnapshot:
+    """Who was offside when a teammate last played the ball, and where they were."""
+
+    tick: int
+    attacking_team: Team
+    positions: dict[int, Vec2]  # offenders only, by player id
 
 
 class Referee:
@@ -38,6 +50,7 @@ class Referee:
         self._log = log
         self._restart_taker: PlayerInMatch | None = None  # until someone else touches it
         self._restart_set_at_tick = 0
+        self._pending_offside: OffsideSnapshot | None = None
 
     def coin_toss(self, home: Team, away: Team, rng: SeededRng) -> Team:
         """The team that kicks off the first half."""
@@ -48,19 +61,34 @@ class Referee:
     def award_kick_off(self, state: MatchState, team: Team) -> None:
         self._award(state, RestartType.KICK_OFF, team, self._pitch.centre_spot)
 
-    def check(self, state: MatchState, path: list[Vec3]) -> bool:
-        """Stop play if the ball's path left the pitch. Returns whether it did."""
+    def goal_for(self, left: Exit, state: MatchState) -> Team | None:
+        """The team that has just scored, if the ball went into a goal."""
+        if not self._pitch.is_goal(left):
+            return None
+        end = math.copysign(1.0, left.at.x)
+        return next(team for team, d in state.attacking_direction.items() if d == end)
+
+    def check(
+        self, state: MatchState, path: list[Vec3], scorer: PlayerInMatch | None = None
+    ) -> bool:
+        """Stop play if the ball's path left the pitch. Returns whether it did.
+
+        `scorer` gets the credit if it's a goal; by default, the last player to touch it.
+        """
         left = self._pitch.exit_point(path)
         if left is None:
             return False
-        _, point, over_goal_line = left
+        scoring_team = self.goal_for(left, state)
+        if scoring_team is not None:
+            self._award_goal(state, scoring_team, scorer or state.ball.last_touched_by)
+            return True
+        point = left.on_line
         assert state.ball.last_touched_by is not None
         last_team = state.ball.last_touched_by.team
         other_team = state.opponent(last_team)
-        if not over_goal_line:
+        if not left.over_goal_line:
             self._award(state, RestartType.THROW_IN, other_team, point)
             return True
-        # Until milestone 4 the goal mouth is treated like the rest of the goal line.
         end = math.copysign(1.0, point.x)
         side = math.copysign(1.0, point.y)
         if state.attacking_direction[last_team] == end:
@@ -147,12 +175,71 @@ class Referee:
         state.ball.last_play_type = play_type
         if p is not self._restart_taker:
             self._restart_taker = None
+        pending = self._pending_offside
+        if pending is None or p.team is pending.attacking_team:
+            exempt = state.restart is not None and state.restart.type in _NO_OFFSIDE_FROM
+            self._pending_offside = None if exempt else self._offside_snapshot(p, state)
+        elif play_type is not PlayType.DEFLECTION:
+            # An opponent playing it on purpose starts afresh; a deflection doesn't.
+            self._pending_offside = self._offside_snapshot(p, state)
+
+    def is_offside(self, p: PlayerInMatch) -> bool:
+        """Whether he commits an offence by touching the ball now."""
+        pending = self._pending_offside
+        return (
+            pending is not None
+            and p.team is pending.attacking_team
+            and p.player.id in pending.positions
+        )
+
+    def award_offside(self, p: PlayerInMatch, state: MatchState) -> None:
+        """A free kick to the other team, where he was when the ball was played."""
+        assert self._pending_offside is not None
+        spot = self._pending_offside.positions[p.player.id]
+        self._log.append(
+            MatchEvent(
+                state.tick,
+                EventType.OFFSIDE,
+                player_id=p.player.id,
+                position=spot,
+                possession_id=self._possessions.current_id,
+            )
+        )
+        self._award(state, RestartType.INDIRECT_FREE_KICK, state.opponent(p.team), spot)
 
     def may_touch(self, p: PlayerInMatch) -> bool:
         """A restart's taker must leave the ball until another player has touched it."""
         return p is not self._restart_taker
 
     # Details
+
+    @staticmethod
+    def _offside_snapshot(p: PlayerInMatch, state: MatchState) -> OffsideSnapshot:
+        line = state.offside_line(p.team)
+        forward = state.attacking_direction[p.team]
+        offenders = {
+            mate.player.id: mate.position
+            for mate in state.teams[p.team].on_pitch
+            if mate is not p and mate.position.x * forward > line
+        }
+        return OffsideSnapshot(state.tick, p.team, offenders)
+
+    def _award_goal(
+        self, state: MatchState, team: Team, scorer: PlayerInMatch | None
+    ) -> None:
+        assert scorer is not None
+        state.score[team] += 1
+        own_goal = scorer.team is not team
+        self._log.append(
+            MatchEvent(
+                state.tick,
+                EventType.GOAL,
+                player_id=scorer.player.id,
+                outcome=GoalOutcome.OWN_GOAL if own_goal else GoalOutcome.GOAL,
+                possession_id=self._possessions.current_id,
+            )
+        )
+        self.award_kick_off(state, state.opponent(team))
 
     def _award(self, state: MatchState, kind: RestartType, team: Team, spot: Vec2) -> None:
         state.status = PlayStatus.DEAD_BALL
@@ -164,6 +251,7 @@ class Referee:
         taker = self._pick_taker(state, kind, team, spot)
         state.restart = Restart(kind, team, taker, spot)
         self._restart_taker = None
+        self._pending_offside = None
         self._restart_set_at_tick = state.tick
 
     def _pick_taker(

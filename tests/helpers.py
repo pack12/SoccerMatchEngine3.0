@@ -9,7 +9,7 @@ from functools import cache
 from engine.loader import load_setup
 from engine.match import MatchEngine, MatchResult, initial_state
 from engine.pitch import Pitch
-from engine.player import Attributes, Mental, Physical, Player, Technical
+from engine.player import Attributes, Goalkeeping, Mental, Physical, Player, Technical
 from engine.setup import MatchSetup, Team
 from engine.state import MatchState, PlayerInMatch
 from engine.vec import ZERO2, Vec2
@@ -51,17 +51,19 @@ def make_player(
     match_fitness: float = 1.0,
     player_id: int = 1,
     team: Team | None = None,
+    goalkeeper: bool = False,
+    height_cm: int = 181,
     **given: int,
 ) -> PlayerInMatch:
-    """An outfield player with 12 for every attribute not given."""
+    """A player with 12 for every attribute not given."""
     groups = []
-    for group in (Technical, Mental, Physical):
+    for group in (Technical, Mental, Physical, Goalkeeping):
         names = [f.name for f in fields(group)]
         groups.append(group(**{name: given.pop(name, 12) for name in names}))
     assert not given, f"unknown attributes: {given}"
     setup = sample_setup()
-    slot = setup.home_lineup.starters[5]
-    player = Player(player_id, "Test", match_fitness, Attributes(*groups))
+    slot = setup.home_lineup.starters[0 if goalkeeper else 5]
+    player = Player(player_id, "Test", match_fitness, Attributes(*groups), height_cm)
     return PlayerInMatch(player, slot, team or setup.home, position, condition=match_fitness)
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from engine import constants as c
-from engine.actions import Intensity, MoveTo
+from engine.actions import Header, Intensity, MoveTo, Shoot
 from engine.attributes import AttributeModel
 from engine.state import PlayerInMatch
 from engine.vec import ZERO2, Vec2
@@ -24,6 +24,8 @@ class Steering:
 
     def desired_velocity(self, p: PlayerInMatch) -> Vec2:
         """The velocity to aim for this tick, slowing down in time to stop on the target."""
+        if isinstance(p.intent, (Header, Shoot)):
+            return p.velocity  # he keeps running onto the ball
         if not isinstance(p.intent, MoveTo):
             return ZERO2
         gap = p.intent.target - p.position

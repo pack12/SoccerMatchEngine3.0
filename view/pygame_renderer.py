@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import pygame
 
-from engine.constants import TICK_SECONDS
+from engine.constants import GOAL_WIDTH, TICK_SECONDS
 from engine.pitch import Pitch, Rect
 from engine.state import MatchState
 from engine.vec import Vec2, Vec3
+from view.ball_track import BallTrack
 from view.snapshot import PlayerView, Snapshot
 
 FPS = 60
@@ -19,6 +20,7 @@ SCALE = 10  # pixels per metre
 MARGIN = 40
 HEADER = 50
 LINE = 2
+GOAL_DEPTH = 2.0  # metres, for drawing only
 PLAYER_RADIUS = 11
 BALL_RADIUS = 5
 BALL_GROWTH = 0.6  # extra pixels of radius per metre of height
@@ -55,9 +57,11 @@ class PygameRenderer:
         self._screen_time_owed = 0.0
         self._previous: Snapshot | None = None
         self._current: Snapshot | None = None
+        self._ball_track = BallTrack()
 
     def on_tick(self, state: MatchState) -> None:
         self._previous, self._current = self._current, Snapshot.of(state)
+        self._ball_track.add(self._current)
         self._screen_time_owed += TICK_SECONDS / self._speed
         # At high speeds several ticks share a frame, so some ticks draw nothing.
         while self._paused or self._screen_time_owed >= 1 / FPS:
@@ -100,7 +104,7 @@ class PygameRenderer:
         self._draw_pitch()
         for player_id, player in self._current.players.items():
             self._draw_player(player, self._position(player_id, player, progress))
-        self._draw_ball(self._ball_position(self._current, progress))
+        self._draw_ball(self._ball_track.position(progress))
         self._draw_header(self._current)
         pygame.display.flip()
 
@@ -111,15 +115,14 @@ class PygameRenderer:
             return player.position
         return before.position + (player.position - before.position) * progress
 
-    def _ball_position(self, current: Snapshot, progress: float) -> Vec3:
-        before = self._previous.ball if self._previous else current.ball
-        return before + (current.ball - before) * progress
-
     def _draw_pitch(self) -> None:
         half_length, half_width = self._pitch.length / 2, self._pitch.width / 2
         self._draw_rect(Rect(-half_length, -half_width, half_length, half_width))
         for area in (*self._pitch.penalty_areas, *self._pitch.goal_areas):
             self._draw_rect(area)
+        half_goal = GOAL_WIDTH / 2
+        self._draw_rect(Rect(-half_length - GOAL_DEPTH, -half_goal, -half_length, half_goal))
+        self._draw_rect(Rect(half_length, -half_goal, half_length + GOAL_DEPTH, half_goal))
         halfway = self._pitch.halfway_line
         top, bottom = Vec2(halfway, half_width), Vec2(halfway, -half_width)
         pygame.draw.line(self._screen, WHITE, self._to_screen(top), self._to_screen(bottom), LINE)

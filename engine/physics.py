@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from engine import constants as c
 from engine.actions import Delivery
 from engine.attributes import AttributeModel
+from engine.pitch import Pitch
 from engine.state import Ball, MatchState, PlayerInMatch
 from engine.vec import ZERO2, ZERO3, Vec2, Vec3
 
@@ -32,8 +33,10 @@ class ContactWindow:
 
 
 class Physics:
-    def __init__(self, attributes: AttributeModel) -> None:
+    def __init__(self, attributes: AttributeModel, pitch: Pitch = Pitch()) -> None:
         self._attributes = attributes
+        self._pitch = pitch
+        self._forecast: tuple[Vec3, Vec3, float, list[Vec3]] | None = None
 
     def step(self, state: MatchState, dt: float) -> list[Vec3]:
         """Move everything by `dt`. Returns the ball's path: its start, then each substep.
@@ -49,9 +52,11 @@ class Physics:
             ball.position = Vec3(feet.x, feet.y, 0.0)
             return [*path, ball.position]
         for _ in range(c.PHYSICS_SUBSTEPS):
-            ball.position, ball.velocity = _advance(
-                ball.position, ball.velocity, dt / c.PHYSICS_SUBSTEPS
-            )
+            before = ball.position
+            ball.position, ball.velocity = _advance(before, ball.velocity, dt / c.PHYSICS_SUBSTEPS)
+            hit = self._pitch.frame_hit(before, ball.position)
+            if hit is not None:
+                self._bounce_off_frame(ball, *hit)
             path.append(ball.position)
         return path
 
@@ -67,9 +72,12 @@ class Physics:
     def predict_path(self, ball: Ball, seconds: float) -> list[Vec3]:
         """Where the ball will be at the end of each tick, up to `seconds` ahead.
 
-        Much cheaper than calling predict_ball for each time. Stops once the ball does.
+        Much cheaper than calling predict_ball for each time. Stops once the ball does. The
+        last answer is kept, because several players ask the same question each tick.
         """
         position, velocity = ball.position, ball.velocity
+        if self._forecast is not None and self._forecast[:3] == (position, velocity, seconds):
+            return self._forecast[3]
         path = []
         for _ in range(round(seconds / c.TICK_SECONDS)):
             for _ in range(c.PHYSICS_SUBSTEPS):
@@ -77,7 +85,33 @@ class Physics:
             path.append(position)
             if velocity == ZERO3:
                 break
+        self._forecast = (ball.position, ball.velocity, seconds, path)
         return path
+
+    @staticmethod
+    def _bounce_off_frame(ball: Ball, at: Vec3, is_bar: bool) -> None:
+        """Back into play, more slowly, glancing away from the part it struck."""
+        v = ball.velocity
+        kept = c.FRAME_SPEED_KEPT
+        ball.position = at
+        if is_bar:
+            glance = math.copysign(abs(v.x) * c.FRAME_GLANCE, at.z - c.GOAL_HEIGHT)
+            ball.velocity = Vec3(-v.x * kept, v.y * kept, v.z * kept + glance)
+        else:
+            outward = abs(at.y) - c.GOAL_WIDTH / 2
+            glance = math.copysign(abs(v.x) * c.FRAME_GLANCE, outward * at.y)
+            ball.velocity = Vec3(-v.x * kept, v.y * kept + glance, v.z * kept)
+
+    def solve_strike(self, start: Vec3, target: Vec3, speed: float) -> Vec3:
+        """The launch velocity for a hard, direct strike that passes through `target`."""
+        gap = target - start
+        distance = gap.ground().length()
+        if distance == 0:
+            return Vec3(0.0, 0.0, speed)
+        average = speed * (1 - c.AIR_DRAG * distance / 2)
+        seconds = distance / max(average, speed / 2)
+        up = gap.z / seconds + c.GRAVITY * seconds / 2
+        return Vec3(gap.x / distance * speed, gap.y / distance * speed, up)
 
     def solve_launch(self, start: Vec3, target: Vec3, delivery: Delivery) -> Vec3:
         """The launch velocity that drops the ball onto `target`, or rolls it there.
@@ -156,13 +190,14 @@ class Physics:
 
 def _advance(position: Vec3, velocity: Vec3, dt: float) -> tuple[Vec3, Vec3]:
     """One substep of ball movement, in the air or along the ground."""
-    if velocity == ZERO3 and position.z <= 0:
-        return position, velocity
-    if position.z <= 0 and velocity.z <= 0:
+    vx, vy, vz = velocity.x, velocity.y, velocity.z
+    if position.z <= 0 and vz <= 0:
+        if vx == vy == vz == 0:
+            return position, velocity
         return _roll(position, velocity, dt)
-    drag = 1.0 - c.AIR_DRAG * velocity.length() * dt
-    vx, vy = velocity.x * drag, velocity.y * drag
-    vz = velocity.z * drag - c.GRAVITY * dt
+    drag = 1.0 - c.AIR_DRAG * math.sqrt(vx * vx + vy * vy + vz * vz) * dt
+    vx, vy = vx * drag, vy * drag
+    vz = vz * drag - c.GRAVITY * dt
     x, y, z = position.x + vx * dt, position.y + vy * dt, position.z + vz * dt
     if z <= 0 and vz < 0:
         z = 0.0
@@ -174,12 +209,15 @@ def _advance(position: Vec3, velocity: Vec3, dt: float) -> tuple[Vec3, Vec3]:
 
 
 def _roll(position: Vec3, velocity: Vec3, dt: float) -> tuple[Vec3, Vec3]:
-    speed = velocity.length()
+    vx, vy, vz = velocity.x, velocity.y, velocity.z
+    speed = math.sqrt(vx * vx + vy * vy + vz * vz)
     slower = speed - (c.ROLLING_DECELERATION + c.AIR_DRAG * speed * speed) * dt
     if slower <= 0:
         return position, ZERO3
-    velocity = velocity * (slower / speed)
-    return position + velocity * dt, velocity
+    kept = slower / speed
+    vx, vy, vz = vx * kept, vy * kept, vz * kept
+    moved = Vec3(position.x + vx * dt, position.y + vy * dt, position.z + vz * dt)
+    return moved, Vec3(vx, vy, vz)
 
 
 def _ground_launch_speed(distance: float) -> float:

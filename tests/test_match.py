@@ -4,7 +4,7 @@ import pytest
 
 from engine import constants as c
 from engine.clock import Period
-from engine.events import EventType
+from engine.events import EventType, GoalOutcome, ShotOutcome
 from engine.loader import load_setup
 from engine.match import MatchEngine
 from engine.state import PlayStatus
@@ -54,7 +54,11 @@ def match():
 
 def test_period_and_kick_off_events_are_in_order(match):
     _, result, _ = match
-    events = [e for e in result.log.events if e.type in PERIOD_EVENTS]
+    events = []
+    for e in result.log.events:
+        after_goal = events and events[-1].type is EventType.KICK_OFF
+        if e.type in PERIOD_EVENTS and not (after_goal and e.type is EventType.KICK_OFF):
+            events.append(e)  # skips kick-offs after goals
     assert [e.type for e in events] == [*PERIOD_EVENTS, *PERIOD_EVENTS]
     assert [e.reason for e in events if e.reason] == ["FIRST_HALF"] * 2 + ["SECOND_HALF"] * 2
     assert events[3].tick == events[2].tick
@@ -73,7 +77,11 @@ def test_second_half_swaps_ends_and_kick_off_team(match):
     (kicker_2, ends_2), = sides[Period.SECOND_HALF]
     assert kicker_1 != kicker_2
     assert ends_2 == tuple((name, -direction) for name, direction in ends_1)
-    first, second = (e for e in match[1].log.events if e.type is EventType.KICK_OFF)
+    log = match[1].log.events
+    starts = [i for i, e in enumerate(log) if e.type is EventType.PERIOD_START]
+    first, second = (
+        next(e for e in log[i:] if e.type is EventType.KICK_OFF) for i in starts
+    )
     assert (first.player_id < 100) != (second.player_id < 100)
 
 
@@ -110,6 +118,34 @@ def test_a_match_looks_like_football(match):
         assert 0.3 < result.stats.possession(team) < 0.7
     total = sum(result.stats.possession(t) for t in (setup.home, setup.away))
     assert total == pytest.approx(1)
+
+
+def test_the_score_matches_the_log(match):
+    _, result, setup = match
+    shots = [e for e in result.log.events if e.type is EventType.SHOT]
+    goals = [e for e in result.log.events if e.type is EventType.GOAL]
+    for team in (setup.home, setup.away):
+        assert result.stats.teams[team].goals == result.score[team]
+    assert len(goals) == sum(result.score.values()) > 0
+    scored = [e for e in shots if e.outcome is ShotOutcome.GOAL]
+    assert len(scored) == sum(e.outcome is GoalOutcome.GOAL for e in goals)
+    assert all(0 < e.xg < 1 for e in shots)
+
+
+def test_the_team_that_conceded_kicks_off(match):
+    _, result, setup = match
+    home_ids = {p.id for p in setup.home.squad}
+    log = result.log.events
+    for i, goal in enumerate(log):
+        if goal.type is not EventType.GOAL:
+            continue
+        restart = next(
+            e for e in log[i:] if e.type in (EventType.KICK_OFF, EventType.PERIOD_END)
+        )
+        if restart.type is EventType.PERIOD_END:
+            continue
+        scored_by_home = (goal.player_id in home_ids) != (goal.outcome is GoalOutcome.OWN_GOAL)
+        assert (restart.player_id in home_ids) != scored_by_home
 
 
 def test_every_pass_is_logged_with_a_possession(match):

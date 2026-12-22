@@ -1,164 +1,69 @@
-"""Whether an action works: kicks and contests for the ball (spec section 3)."""
+"""Carries out actions and settles what happens to a free ball (spec section 3)."""
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from engine import constants as c
-from engine.actions import Action, Delivery, Pass, PassType
+from engine.actions import (
+    Action,
+    BodyPart,
+    Cross,
+    Delivery,
+    Header,
+    HeaderKind,
+    Pass,
+    PassType,
+    Shoot,
+    ShotTechnique,
+)
 from engine.attributes import AttributeModel
-from engine.events import EventLog, EventType, MatchEvent, PassOutcome
+from engine.contests import ContestResolver, closest_on
+from engine.events import EventLog, EventType, MatchEvent, PassOutcome, ShotOutcome
+from engine.keeper import KeeperResolver, SaveOutcome
+from engine.kicks import KickOutcome, KickResolver
 from engine.physics import Physics
+from engine.pitch import Pitch
 from engine.possession import PossessionTracker
 from engine.referee import Referee
 from engine.rng import SeededRng
 from engine.setup import Team
 from engine.state import MatchState, PlayerInMatch, PlayStatus, PlayType, RestartType
-from engine.vec import ZERO3, Vec2, Vec3
+from engine.vec import ZERO2, ZERO3, Vec2, Vec3
+from engine.xg import ShotFeatures, XgModel
 
 
 @dataclass(frozen=True)
 class _PassInFlight:
-    """A pass whose outcome isn't known yet."""
+    """A pass or cross whose outcome isn't known yet."""
 
     passer: PlayerInMatch
-    receiver: PlayerInMatch
+    receiver: PlayerInMatch | None  # crosses go to a zone, not a player
     start: Vec2
     type: PassType
     possession_id: int | None
 
 
-class KickResolver:
-    def __init__(self, attributes: AttributeModel, physics: Physics) -> None:
-        self._attributes = attributes
-        self._physics = physics
+@dataclass
+class _ShotInFlight:
+    """A shot whose outcome isn't known yet."""
 
-    def execute(self, kick: Pass, p: PlayerInMatch, state: MatchState, rng: SeededRng) -> None:
-        """Send the ball toward the receiver, with an error that depends on the passer."""
-        start = state.ball.position
-        target = self._with_error(p, start.ground(), self._aim(kick.receiver, start), rng)
-        state.ball.velocity = self._physics.solve_launch(
-            start, Vec3(target.x, target.y, 0.0), kick.delivery
-        )
-        state.ball_owner = None
-        p.recovering_until = state.tick + c.KICK_RECOVERY_TICKS
-
-    @staticmethod
-    def _aim(receiver: PlayerInMatch, start: Vec3) -> Vec2:
-        """Roughly where the receiver will be when the ball gets there."""
-        seconds = start.ground().distance_to(receiver.position) / c.PASS_LEAD_SPEED
-        return receiver.position + receiver.velocity * seconds
-
-    def _with_error(
-        self, p: PlayerInMatch, start: Vec2, target: Vec2, rng: SeededRng
-    ) -> Vec2:
-        spread = self._attributes.error_spread(self._attributes.passing(p))
-        turn = rng.gauss(0.0, c.PASS_ANGLE_ERROR * spread)
-        stretch = max(0.1, 1 + rng.gauss(0.0, c.PASS_LENGTH_ERROR * spread))
-        gap = (target - start) * stretch
-        cos, sin = math.cos(turn), math.sin(turn)
-        return start + Vec2(gap.x * cos - gap.y * sin, gap.x * sin + gap.y * cos)
-
-
-class ContestResolver:
-    """Who gets a free ball, and whether he controls it."""
-
-    def __init__(self, attributes: AttributeModel, referee: Referee) -> None:
-        self._attributes = attributes
-        self._referee = referee
-
-    def resolve_path(
-        self,
-        state: MatchState,
-        path: list[Vec3],
-        starts: dict[int, Vec2],
-        passing_team: Team | None,
-        rng: SeededRng,
-    ) -> tuple[int, PlayerInMatch, bool] | None:
-        """The first touch along the ball's path this tick, if anyone gets one.
-
-        `starts` holds where each player began the tick. Returns the path piece where it
-        happened, the player, and whether he has the ball under control. `passing_team` is None
-        for a loose ball; otherwise its opponents must read the pass, or it goes by them.
-        """
-        nearby = self._players_near(state, path, starts)
-        if not nearby:
-            return None
-
-        def must_read(p: PlayerInMatch) -> bool:
-            return passing_team is not None and p.team is not passing_team
-
-        speed = state.ball.velocity.length()
-        beaten: set[int] = set()
-        pieces = len(path) - 1
-        for i in range(pieces):
-            contenders = []
-            for p in nearby:
-                if p.player.id in beaten:
-                    continue
-                start = starts[p.player.id]
-                move = p.position - start
-                here = start + move * ((i + 0.5) / pieces)
-                if not _within_reach(here, path[i], path[i + 1]):
-                    continue
-                if must_read(p) and not self._reads_pass(p, speed, rng):
-                    beaten.add(p.player.id)
-                    p.recovering_until = state.tick + c.BEATEN_RECOVERY_TICKS
-                    continue
-                contenders.append(p)
-            if contenders:
-                winner = self.resolve_loose_ball(contenders, rng)
-                return i, winner, self.resolve_touch(winner, speed, rng)
-        return None
-
-    def resolve_loose_ball(
-        self, contenders: list[PlayerInMatch], rng: SeededRng
-    ) -> PlayerInMatch:
-        """Players arriving together: the better reader of the game is likelier to win it."""
-        if len(contenders) == 1:
-            return contenders[0]
-        weights = [self._attributes.anticipation(p) for p in contenders]
-        return rng.weighted_choice(contenders, weights)
-
-    def resolve_touch(self, p: PlayerInMatch, ball_speed: float, rng: SeededRng) -> bool:
-        """Whether he brings the ball under control. Pressure joins in milestone 5."""
-        chance = (
-            c.CONTROL_CHANCE
-            + self._attributes.success_shift(self._attributes.ball_control(p))
-            - c.CONTROL_SPEED_PENALTY * max(0.0, ball_speed - c.EASY_BALL_SPEED)
-        )
-        return rng.random() < _clamp_chance(chance)
-
-    def _reads_pass(self, p: PlayerInMatch, ball_speed: float, rng: SeededRng) -> bool:
-        chance = (
-            c.INTERCEPT_CHANCE
-            + self._attributes.success_shift(self._attributes.anticipation(p))
-            - c.INTERCEPT_SPEED_PENALTY * max(0.0, ball_speed - c.EASY_BALL_SPEED)
-        )
-        return rng.random() < _clamp_chance(chance)
-
-    def _players_near(
-        self, state: MatchState, path: list[Vec3], starts: dict[int, Vec2]
-    ) -> list[PlayerInMatch]:
-        """A cheap first filter: players who could possibly touch this path."""
-        ball_start = path[0].ground()
-        ball_travel = ball_start.distance_to(path[-1].ground())
-        near = []
-        for p in state.players():
-            start = starts[p.player.id]
-            reach = ball_travel + start.distance_to(p.position) + c.TOUCH_RADIUS
-            if (
-                start.distance_to(ball_start) <= reach
-                and p.can_act(state.tick)
-                and self._referee.may_touch(p)
-            ):
-                near.append(p)
-        return near
+    shooter: PlayerInMatch
+    start: Vec2
+    start_tick: int
+    body_part: BodyPart
+    technique: ShotTechnique
+    xg: float
+    possession_id: int | None
+    is_live: bool = True  # still travelling as it was struck
+    outcome: ShotOutcome | None = None  # what it will be, unless it still goes in
+    reason: str | None = None
+    tried: set[int] = field(default_factory=set)  # players who've had their chance to stop it
 
 
 class ActionResolver:
-    """Carries out kicks and touches, and logs each pass once its outcome is known."""
+    """Carries out kicks and touches, and logs passes and shots once they're settled."""
 
     def __init__(
         self,
@@ -167,36 +72,70 @@ class ActionResolver:
         referee: Referee,
         possessions: PossessionTracker,
         log: EventLog,
+        pitch: Pitch = Pitch(),
     ) -> None:
         self._kicks = KickResolver(attributes, physics)
-        self._contests = ContestResolver(attributes, referee)
+        self._contests = ContestResolver(attributes, referee, pitch)
+        self._keepers = KeeperResolver(attributes)
+        self._xg = XgModel()
+        self._pitch = pitch
         self._referee = referee
         self._possessions = possessions
         self._log = log
         self._pass: _PassInFlight | None = None
+        self._shot: _ShotInFlight | None = None
+
+    # Kicks by a player who has the ball
 
     def dispatch(
         self, action: Action, p: PlayerInMatch, state: MatchState, rng: SeededRng
     ) -> None:
-        """Carry out a kick. Movement is left to Steering and Physics."""
-        if not isinstance(action, Pass):
-            return
+        """Carry out a kick. Movement is left to Steering and Physics.
+
+        A Header, or a Shoot by someone without the ball, waits until the ball reaches him.
+        """
         restart = state.restart
         may_kick = p is state.ball_owner or (restart is not None and p is restart.taker)
-        if not may_kick:
+        if not may_kick or not isinstance(action, (Pass, Cross, Shoot)):
             return
         is_throw = restart is not None and restart.type is RestartType.THROW_IN
-        self._pass = _PassInFlight(
-            passer=p,
-            receiver=action.receiver,
-            start=state.ball.position.ground(),
-            type=_pass_type(action.delivery, is_throw),
-            possession_id=self._possessions.current_id,
-        )
+        if isinstance(action, Shoot):
+            self._start_shot(p, state, BodyPart.FOOT, action.technique, state.tick)
+        else:
+            self._pass = _PassInFlight(
+                passer=p,
+                receiver=action.receiver if isinstance(action, Pass) else None,
+                start=state.ball.position.ground(),
+                type=_pass_type(action, is_throw),
+                possession_id=self._possessions.current_id,
+            )
         self._kicks.execute(action, p, state, rng)
         self._referee.on_ball_played(
             p, PlayType.THROW_IN if is_throw else PlayType.DELIBERATE_KICK, state
         )
+
+    # A free ball
+
+    def settle_ball(
+        self,
+        state: MatchState,
+        path: list[Vec3],
+        starts: dict[int, Vec2],
+        rng: SeededRng,
+    ) -> None:
+        """Work out what this tick's ball path means: a touch, a goal, out of play, or nothing.
+
+        Touches come first, but only up to where the ball crossed a line. `starts` holds
+        where each player began the tick.
+        """
+        if state.status is not PlayStatus.IN_PLAY:
+            return
+        left = self._pitch.exit_point(path)
+        reachable = path if left is None else [*path[: left.piece + 1], left.at]
+        if self.resolve_ball(state, reachable, starts, rng) or left is None:
+            return
+        scorer = self.ball_out(state, self._referee.goal_for(left, state))
+        self._referee.check(state, path, scorer)
 
     def resolve_ball(
         self,
@@ -204,20 +143,180 @@ class ActionResolver:
         path: list[Vec3],
         starts: dict[int, Vec2],
         rng: SeededRng,
-    ) -> list[Vec3]:
-        """Settle touches on a free ball. Returns the part of the path that really happened."""
+    ) -> bool:
+        """Settle the first touch on a free ball's path. Returns whether there was one.
+
+        `path` must stop where the ball leaves the pitch.
+        """
         if state.status is not PlayStatus.IN_PLAY or state.ball_owner is not None:
-            return path
-        touch = self._contests.resolve_path(state, path, starts, self._passing_team(state), rng)
-        if touch is None:
-            return path
-        piece, p, controlled = touch
-        contact = path[piece + 1]
-        if controlled:
+            return False
+        shot = self._shot
+        if shot is not None and shot.is_live:
+            if state.ball.velocity.length() >= c.SHOT_LIVE_SPEED:
+                return self._resolve_shot(shot, state, path, starts, rng)
+            shot.is_live = False
+        contact = self._contests.first_contact(
+            state, path, starts, self._passing_team(state), rng
+        )
+        if contact is None:
+            return False
+
+        contenders = contact.contenders
+        keeper = next((p for p in contenders if self._contests.can_use_hands(p, state)), None)
+        if keeper is not None and not self._is_back_pass(keeper, state):
+            challengers = sum(p.team is not keeper.team for p in contenders)
+            save = self._keepers.resolve_claim(keeper, challengers, rng)
+            if save is SaveOutcome.CAUGHT:
+                self._take_control(keeper, state)
+                return True
+            if save is SaveOutcome.PARRIED:
+                self._punch(keeper, contact.point, state, rng)
+                return True
+            keeper.recovering_until = state.tick + c.KEEPER_RECOVERY_TICKS
+            contenders = [p for p in contenders if p is not keeper]
+            if not contenders:
+                return False
+
+        if contact.is_aerial:
+            duel = self._contests.resolve_aerial_contest(contenders, rng)
+            winner = duel.winner
+            if duel.loser is not None:
+                self._log_event(
+                    state,
+                    EventType.AERIAL_DUEL,
+                    winner,
+                    target_id=duel.loser.player.id,
+                    position=contact.point.ground(),
+                )
+        else:
+            winner = self._contests.resolve_loose_ball(contenders, rng)
+        return self._play_free_ball(winner, contact.point, contact.is_aerial, state, rng)
+
+    def _play_free_ball(
+        self,
+        p: PlayerInMatch,
+        point: Vec3,
+        is_aerial: bool,
+        state: MatchState,
+        rng: SeededRng,
+    ) -> bool:
+        """The player who got there first does what he intended, or tries to control it."""
+        if self._referee.is_offside(p):
+            self._finish_shot(state, ShotOutcome.OFF_TARGET)
+            self._finish_pass(state, PassOutcome.OFFSIDE)
+            self._referee.award_offside(p, state)
+            return True
+
+        ball = state.ball
+        after_flight = ball.position
+        if isinstance(p.intent, Header) and is_aerial:
+            ball.position = point
+            self._receive(p, state)
+            if p.intent.kind is HeaderKind.ON_GOAL:
+                self._start_shot(
+                    p, state, BodyPart.HEAD, ShotTechnique.FIRST_TIME, state.tick + 1
+                )
+            self._kicks.head(p.intent, p, state, rng)
+            self._referee.on_ball_played(p, PlayType.HEADER, state)
+            return True
+        if isinstance(p.intent, Shoot):
+            ball.position = point
+            outcome = self._kicks.execute(p.intent, p, state, rng)
+            if outcome is KickOutcome.AIR_SHOT:
+                ball.position = after_flight
+                return False
+            self._receive(p, state)
+            self._start_shot(p, state, BodyPart.FOOT, p.intent.technique, state.tick + 1)
+            self._referee.on_ball_played(p, PlayType.DELIBERATE_KICK, state)
+            return True
+        if self._contests.resolve_touch(p, ball.velocity.length(), rng, is_aerial):
             self._take_control(p, state)
         else:
-            self._miscontrol(p, contact, state, rng)
-        return path[: piece + 1] + [contact]
+            self._miscontrol(p, point, state, rng)
+        return True
+
+    def _resolve_shot(
+        self,
+        shot: _ShotInFlight,
+        state: MatchState,
+        path: list[Vec3],
+        starts: dict[int, Vec2],
+        rng: SeededRng,
+    ) -> bool:
+        """A live shot can be blocked on its way, then saved as it passes the keeper."""
+        goal_line = self._pitch.length / 2
+        pieces = len(path) - 1
+        opponents = [
+            p
+            for p in state.players()
+            if p.team is not shot.shooter.team
+            and p.player.id not in shot.tried
+            and p.can_act(state.tick)
+        ]
+        for i in range(pieces):
+            a, b = path[i], path[i + 1]
+            for p in opponents:
+                if p.player.id in shot.tried:
+                    continue
+                start = starts[p.player.id]
+                here = start + (p.position - start) * ((i + 0.5) / pieces)
+                if self._contests.can_use_hands(p, state):
+                    along = closest_on(here, a, b)
+                    if along == 1.0 and abs(b.x) < goal_line:
+                        continue  # still coming toward him
+                    shot.tried.add(p.player.id)
+                    if self._try_save(shot, p, a + (b - a) * along, i + along, pieces, state, rng):
+                        return True
+                elif self._contests.blocks_shot(p, here, a, b):
+                    shot.tried.add(p.player.id)
+                    if rng.random() < c.BLOCK_CHANCE:
+                        self._block(shot, p, b, state, rng)
+                        return True
+            if abs(abs(b.x) - goal_line) < 1e-6:  # Physics bounced it off the frame here
+                shot.is_live = False
+                shot.outcome = ShotOutcome.POST
+                return False
+        return False
+
+    def _try_save(
+        self,
+        shot: _ShotInFlight,
+        gk: PlayerInMatch,
+        ball: Vec3,
+        pieces_done: float,
+        pieces: int,
+        state: MatchState,
+        rng: SeededRng,
+    ) -> bool:
+        if not self._is_on_target(ball, state.ball.velocity):
+            return False  # he watches it go wide
+        seconds = (state.tick - shot.start_tick + pieces_done / pieces) * c.TICK_SECONDS
+        speed = state.ball.velocity.length()
+        save = self._keepers.resolve_save(gk, ball, speed, seconds, rng)
+        if save is SaveOutcome.BEATEN:
+            return False
+        shot.is_live = False
+        shot.outcome, shot.reason = ShotOutcome.SAVED, save.value
+        dived_to = math.copysign(1.0, ball.y - gk.position.y)
+        gk.position, gk.velocity = ball.ground(), ZERO2  # the dive took him to the ball
+        if save is SaveOutcome.CAUGHT:
+            self._finish_shot(state, ShotOutcome.SAVED)
+            self._possessions.on_possession_change(state, gk.team, cause=save.value)
+            self._give_ball(gk, state)
+        else:
+            self._parry(gk, ball, dived_to, state, rng)
+        return True
+
+    def _is_on_target(self, ball: Vec3, velocity: Vec3) -> bool:
+        """Whether a shot at `ball` is heading inside the frame, or close to it."""
+        if velocity.x == 0:
+            return False
+        end = math.copysign(self._pitch.length / 2, velocity.x)
+        seconds = max(0.0, (end - ball.x) / velocity.x)
+        y = ball.y + velocity.y * seconds
+        z = ball.z + velocity.z * seconds - c.GRAVITY * seconds * seconds / 2
+        margin = c.BALL_RADIUS + c.FRAME_THICKNESS
+        return abs(y) < c.GOAL_WIDTH / 2 + margin and z < c.GOAL_HEIGHT + margin
 
     def _passing_team(self, state: MatchState) -> Team | None:
         """The team whose pass is still travelling as it was kicked, with no touch since."""
@@ -225,18 +324,45 @@ class ActionResolver:
             return None
         return self._pass.passer.team
 
-    def ball_out(self, state: MatchState) -> None:
-        """The referee stopped play because the ball left the pitch."""
+    @staticmethod
+    def _is_back_pass(gk: PlayerInMatch, state: MatchState) -> bool:
+        """A teammate's kick or throw, which he may not pick up."""
+        last = state.ball.last_touched_by
+        kicked = state.ball.last_play_type in (PlayType.DELIBERATE_KICK, PlayType.THROW_IN)
+        return last is not None and last.team is gk.team and kicked
+
+    # Play stops
+
+    def ball_out(self, state: MatchState, goal_for: Team | None = None) -> PlayerInMatch | None:
+        """The ball left the pitch. For a goal, returns who scored it."""
+        shot = self._shot
+        by_shot = shot is not None and shot.shooter.team is goal_for
+        self._finish_shot(state, ShotOutcome.OFF_TARGET, is_goal=by_shot)
         self._finish_pass(state, PassOutcome.OUT)
+        if goal_for is None:
+            return None
+        return shot.shooter if shot is not None and by_shot else state.ball.last_touched_by
 
     def period_ended(self, state: MatchState) -> None:
+        self._finish_shot(state, ShotOutcome.OFF_TARGET)
         self._finish_pass(state, PassOutcome.INCOMPLETE)
 
+    # What a touch does
+
     def _take_control(self, p: PlayerInMatch, state: MatchState) -> None:
-        self._referee.on_touch(p, PlayType.DELIBERATE_KICK, state)
-        state.ball_owner = p
+        self._receive(p, state)
+        self._give_ball(p, state)
+
+    def _give_ball(self, p: PlayerInMatch, state: MatchState) -> None:
         state.ball.position = Vec3(p.position.x, p.position.y, 0.0)
         state.ball.velocity = ZERO3
+        state.ball_owner = p
+        self._referee.on_touch(p, PlayType.DELIBERATE_KICK, state)
+
+    def _receive(self, p: PlayerInMatch, state: MatchState) -> None:
+        """He has played the ball on purpose: settle the pass, shot and possession."""
+        own_shot = self._shot is not None and self._shot.shooter.team is p.team
+        self._finish_shot(state, ShotOutcome.OFF_TARGET if own_shot else ShotOutcome.BLOCKED)
         passer = self._pass.passer if self._pass else None
         if p.team is state.team_in_possession:
             complete = passer is not None and p is not passer
@@ -246,28 +372,118 @@ class ActionResolver:
             return
         self._finish_pass(state, PassOutcome.INTERCEPTED)
         self._possessions.on_possession_change(state, p.team, cause=EventType.INTERCEPTION.value)
-        self._log.append(
-            MatchEvent(
-                state.tick,
-                EventType.INTERCEPTION,
-                player_id=p.player.id,
-                target_id=passer.player.id if passer else None,
-                position=p.position,
-                possession_id=self._possessions.current_id,
-            )
+        self._log_event(
+            state,
+            EventType.INTERCEPTION,
+            p,
+            target_id=passer.player.id if passer else None,
+            position=p.position,
         )
 
     def _miscontrol(
-        self, p: PlayerInMatch, contact: Vec3, state: MatchState, rng: SeededRng
+        self, p: PlayerInMatch, point: Vec3, state: MatchState, rng: SeededRng
     ) -> None:
         """A poor touch: the ball runs loose at an angle, and he needs a moment."""
-        self._referee.on_touch(p, PlayType.DEFLECTION, state)
         velocity = state.ball.velocity.ground()
         speed = max(c.MISCONTROL_MIN_SPEED, velocity.length() * c.MISCONTROL_SPEED_KEPT)
         angle = math.atan2(velocity.y, velocity.x) + rng.gauss(0.0, c.MISCONTROL_ANGLE)
-        state.ball.position = Vec3(contact.x, contact.y, 0.0)
-        state.ball.velocity = Vec3(math.cos(angle) * speed, math.sin(angle) * speed, 0.0)
+        self._deflect(p, Vec3(point.x, point.y, 0.0), _heading(angle, speed), state)
         p.recovering_until = state.tick + c.BEATEN_RECOVERY_TICKS
+
+    def _block(
+        self,
+        shot: _ShotInFlight,
+        p: PlayerInMatch,
+        point: Vec3,
+        state: MatchState,
+        rng: SeededRng,
+    ) -> None:
+        """The ball hits him and comes back or skews off."""
+        shot.is_live = False
+        shot.outcome = ShotOutcome.BLOCKED
+        velocity = state.ball.velocity.ground()
+        angle = math.atan2(velocity.y, velocity.x) + rng.gauss(0.0, c.DEFLECTION_ANGLE)
+        if rng.random() < c.BLOCK_REBOUND_CHANCE:
+            angle += math.pi
+        speed = velocity.length() * c.DEFLECTION_SPEED_KEPT
+        self._deflect(p, point, _heading(angle, speed), state)
+        p.recovering_until = state.tick + c.BEATEN_RECOVERY_TICKS
+
+    def _parry(
+        self, gk: PlayerInMatch, point: Vec3, side: float, state: MatchState, rng: SeededRng
+    ) -> None:
+        """Pushed on to the side he dived (+1 or -1 in y), and never into his own goal."""
+        forward = state.attacking_direction[gk.team]
+        out = c.PARRY_SPEED * rng.gauss(c.PARRY_FORWARD, c.PARRY_SPREAD)
+        if out < 0:
+            to_line = self._pitch.length / 2 - abs(point.x)
+            y_at_line = point.y + side * c.PARRY_SPEED * to_line / -out
+            if abs(y_at_line) < c.GOAL_WIDTH / 2 + c.PARRY_POST_MARGIN:
+                out = -out
+        self._deflect(gk, point, Vec3(out * forward, side * c.PARRY_SPEED, 0.0), state)
+        gk.recovering_until = state.tick + c.KEEPER_RECOVERY_TICKS
+
+    def _punch(self, gk: PlayerInMatch, point: Vec3, state: MatchState, rng: SeededRng) -> None:
+        """Away from goal and up."""
+        forward = state.attacking_direction[gk.team]
+        angle = rng.gauss(0.0, c.PARRY_SPREAD) + (0.0 if forward > 0 else math.pi)
+        away = _heading(angle, c.PUNCH_SPEED)
+        velocity = Vec3(away.x, away.y, c.PUNCH_SPEED * c.PUNCH_LIFT)
+        self._deflect(gk, point, velocity, state)
+        gk.recovering_until = state.tick + c.KEEPER_RECOVERY_TICKS
+
+    def _deflect(
+        self, p: PlayerInMatch, point: Vec3, velocity: Vec3, state: MatchState
+    ) -> None:
+        state.ball.position = point
+        state.ball.velocity = velocity
+        self._referee.on_touch(p, PlayType.DEFLECTION, state)
+
+    # Logging
+
+    def _start_shot(
+        self,
+        p: PlayerInMatch,
+        state: MatchState,
+        body_part: BodyPart,
+        technique: ShotTechnique,
+        tick: int,
+    ) -> None:
+        self._finish_shot(state, ShotOutcome.OFF_TARGET)
+        position = state.ball.position.ground()
+        out = self._pitch.length / 2 - position.x * state.attacking_direction[p.team]
+        features = ShotFeatures(Vec2(out, position.y), body_part, technique)
+        self._shot = _ShotInFlight(
+            shooter=p,
+            start=position,
+            start_tick=tick,
+            body_part=body_part,
+            technique=technique,
+            xg=self._xg.predict(features),
+            possession_id=self._possessions.current_id,
+        )
+
+    def _finish_shot(
+        self, state: MatchState, default: ShotOutcome, is_goal: bool = False
+    ) -> None:
+        shot, self._shot = self._shot, None
+        if shot is None:
+            return
+        self._log.append(
+            MatchEvent(
+                state.tick,
+                EventType.SHOT,
+                player_id=shot.shooter.player.id,
+                outcome=ShotOutcome.GOAL if is_goal else shot.outcome or default,
+                position=shot.start,
+                reason=None if is_goal else shot.reason,
+                possession_id=shot.possession_id,
+                body_part=shot.body_part,
+                technique=shot.technique,
+                first_time=shot.technique is not ShotTechnique.STANDARD,
+                xg=shot.xg,
+            )
+        )
 
     def _finish_pass(self, state: MatchState, outcome: PassOutcome) -> None:
         done, self._pass = self._pass, None
@@ -278,7 +494,7 @@ class ActionResolver:
                 state.tick,
                 EventType.PASS,
                 player_id=done.passer.player.id,
-                target_id=done.receiver.player.id,
+                target_id=done.receiver.player.id if done.receiver else None,
                 outcome=outcome,
                 position=done.start,
                 possession_id=done.possession_id,
@@ -286,26 +502,27 @@ class ActionResolver:
             )
         )
 
+    def _log_event(
+        self, state: MatchState, kind: EventType, p: PlayerInMatch, **details: object
+    ) -> None:
+        self._log.append(
+            MatchEvent(
+                state.tick,
+                kind,
+                player_id=p.player.id,
+                possession_id=self._possessions.current_id,
+                **details,
+            )
+        )
 
-def _pass_type(delivery: Delivery, is_throw: bool) -> PassType:
+
+def _pass_type(action: Pass | Cross, is_throw: bool) -> PassType:
     if is_throw:
         return PassType.THROW
-    return PassType.SHORT if delivery is Delivery.GROUND else PassType.LONG
+    if isinstance(action, Cross):
+        return PassType.CROSS
+    return PassType.SHORT if action.delivery is Delivery.GROUND else PassType.LONG
 
 
-def _within_reach(player: Vec2, a: Vec3, b: Vec3) -> bool:
-    """Whether the straight ball path from a to b passes within reach of a player."""
-    dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
-    length_squared = dx * dx + dy * dy
-    along = 0.0
-    if length_squared > 0:
-        along = ((player.x - a.x) * dx + (player.y - a.y) * dy) / length_squared
-        along = max(0.0, min(1.0, along))
-    if a.z + dz * along > c.TOUCH_HEIGHT:
-        return False
-    x, y = a.x + dx * along - player.x, a.y + dy * along - player.y
-    return x * x + y * y <= c.TOUCH_RADIUS * c.TOUCH_RADIUS
-
-
-def _clamp_chance(chance: float) -> float:
-    return max(c.MIN_CHANCE, min(c.MAX_CHANCE, chance))
+def _heading(angle: float, speed: float) -> Vec3:
+    return Vec3(math.cos(angle) * speed, math.sin(angle) * speed, 0.0)

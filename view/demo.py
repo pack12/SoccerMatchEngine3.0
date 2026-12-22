@@ -3,6 +3,7 @@
     python -m view.demo ball      each delivery type in turn, from the centre spot
     python -m view.demo sprint    three players with different Stamina run shuttles
     python -m view.demo restarts  the ball is kicked out again and again: every restart
+    python -m view.demo shots     one shot after another at a goalkeeper
 
 The keys are the same as in view.run.
 """
@@ -14,19 +15,23 @@ from collections.abc import Callable
 from dataclasses import replace
 from itertools import cycle
 
-from engine.actions import Action, Delivery, Intensity, MoveTo, Pass
+from engine.actions import Action, Delivery, Intensity, MoveTo, Pass, Shoot, ShotTechnique
 from engine.attributes import AttributeModel
 from engine.clock import Period
 from engine.condition import ConditionModel
 from engine.constants import TICK_SECONDS
-from engine.decisions import PlaceholderDecisionMaker
+from engine.decisions import GoalkeeperDecisionMaker, PlaceholderDecisionMaker
+from engine.events import EventLog, EventType
 from engine.loader import load_setup
 from engine.match import MatchEngine, Renderer, initial_state
 from engine.physics import Physics
 from engine.pitch import Pitch
 from engine.player import Attributes, Mental, Physical, Technical
+from engine.possession import PossessionTracker
+from engine.referee import Referee
+from engine.resolvers import ActionResolver
 from engine.rng import SeededRng
-from engine.state import Ball, MatchState, PlayerInMatch
+from engine.state import Ball, MatchState, PlayerInMatch, PlayStatus
 from engine.steering import Steering
 from engine.vec import ZERO2, ZERO3, Vec2, Vec3
 from view.pygame_renderer import PygameRenderer, ViewerClosed
@@ -41,6 +46,7 @@ SHUTTLE_ATTRIBUTE = 14  # everything except Stamina, so only Stamina differs
 TURN_DISTANCE = 0.5
 BEYOND_GOAL_LINE, BEYOND_TOUCHLINE = 75.0, 55.0  # metres from the centre spot
 WIDE_OF_GOAL = 25.0
+SECONDS_PER_SHOT = 3.0
 
 
 def ball_demo(renderer: Renderer, launches: int) -> None:
@@ -113,6 +119,53 @@ def restarts_demo(renderer: Renderer, _: int) -> None:
     MatchEngine(load_setup(seed=1), [renderer], _KicksItOut()).simulate()
 
 
+def shots_demo(renderer: Renderer, shots: int) -> None:
+    attributes, pitch, rng = AttributeModel(), Pitch(), SeededRng(1)
+    physics, steering = Physics(attributes, pitch), Steering(attributes)
+    keeping = GoalkeeperDecisionMaker(physics)
+    for number in range(1, shots + 1):
+        setup = load_setup(seed=1)
+        state = initial_state(setup, setup.home, pitch)
+        state.clock.start(Period.FIRST_HALF)
+        state.status = PlayStatus.IN_PLAY
+        home, away = state.teams.values()
+        shooter, keeper = home.on_pitch[-1], away.on_pitch[0]
+        home.on_pitch, away.on_pitch = [shooter], [keeper]
+        shooter.position = Vec2(34 + 10 * rng.random(), 24 * rng.random() - 12)
+        spot = shooter.position
+        state.ball = Ball(Vec3(spot.x, spot.y, 0.0), last_touched_by=shooter)
+        state.ball_owner = shooter
+        keeper.position = keeping.position_on_angle(keeper, state)
+
+        log, possessions = EventLog(), PossessionTracker()
+        possessions.on_possession_change(state, home.team, "DEMO")
+        referee = Referee(pitch, possessions, log)
+        actions = ActionResolver(attributes, physics, referee, possessions, log, pitch)
+        side = 1 if rng.random() < 0.5 else -1
+        target = Vec3(pitch.length / 2, side * (2.4 + 1.2 * rng.random()), 2 * rng.random())
+        renderer.on_tick(state)
+        actions.dispatch(
+            Shoot(target, ShotTechnique.STANDARD, shooter.player.preferred_foot),
+            shooter,
+            state,
+            rng,
+        )
+        for _ in range(round(SECONDS_PER_SHOT / TICK_SECONDS)):
+            starts = {p.player.id: p.position for p in state.players()}
+            if keeper.can_act(state.tick):
+                keeper.intent = keeping.decide(keeper, state, rng)
+            keeper.desired_velocity = steering.desired_velocity(keeper)
+            path = physics.step(state, TICK_SECONDS)
+            actions.settle_ball(state, path, starts, rng)
+            state.tick += 1
+            renderer.on_tick(state)
+        actions.period_ended(state)
+        shot = next(e for e in log.events if e.type is EventType.SHOT)
+        distance = spot.distance_to(Vec2(pitch.length / 2, 0.0))
+        detail = f" ({shot.reason.lower()})" if shot.reason else ""
+        print(f"shot {number:2} from {distance:4.1f} m, xG {shot.xg:.2f}: {shot.outcome.value}{detail}")
+
+
 def _empty_state() -> MatchState:
     setup = load_setup(seed=1)
     state = initial_state(setup, setup.home, Pitch())
@@ -147,6 +200,7 @@ DEMOS: dict[str, tuple[Callable[[Renderer, int], None], int]] = {
     "ball": (ball_demo, 6),
     "sprint": (sprint_demo, 12),
     "restarts": (restarts_demo, 0),
+    "shots": (shots_demo, 20),
 }
 
 
