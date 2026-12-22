@@ -20,19 +20,17 @@ class Vec2:
     def __mul__(self, k: float) -> Vec2:
         return Vec2(self.x * k, self.y * k)
 
+    def dot(self, other: Vec2) -> float:
+        return self.x * other.x + self.y * other.y
+
     def length(self) -> float:
         return math.sqrt(self.x * self.x + self.y * self.y)
 
     def distance_to(self, other: Vec2) -> float:
         return (other - self).length()
 
-    def moved_toward(self, target: Vec2, max_distance: float) -> Vec2:
-        """The point up to `max_distance` along the line to `target`, never past it."""
-        gap = target - self
-        distance = gap.length()
-        if distance <= max_distance:
-            return target
-        return self + gap * (max_distance / distance)
+
+ZERO2 = Vec2(0.0, 0.0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,3 +54,6 @@ class Vec3:
     def ground(self) -> Vec2:
         """The point on the pitch directly below."""
         return Vec2(self.x, self.y)
+
+
+ZERO3 = Vec3(0.0, 0.0, 0.0)

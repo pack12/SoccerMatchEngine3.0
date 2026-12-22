@@ -4,42 +4,160 @@ home:
   formation: 4-3-3
   captain: 6
   starters:
-    - {id: 1, name: Tom Harwick, slot: 1}
-    - {id: 2, name: Eli Marsh, slot: 2}
-    - {id: 3, name: Dan Copeland, slot: 3}
-    - {id: 4, name: Ross Tilley, slot: 4}
-    - {id: 5, name: Owen Pryce, slot: 5}
-    - {id: 6, name: Jude Farrow, slot: 6}
-    - {id: 7, name: Callum Voss, slot: 7}
-    - {id: 8, name: Niall Brody, slot: 8}
-    - {id: 9, name: Theo Lancey, slot: 9}
-    - {id: 10, name: Marcus Dell, slot: 10}
-    - {id: 11, name: Sam Whitlock, slot: 11}
+    - id: 1
+      name: Tom Harwick
+      slot: 1
+      match_fitness: 0.97
+      physical: {pace: 12, acceleration: 9, agility: 12, stamina: 10, natural_fitness: 15}
+    - id: 2
+      name: Eli Marsh
+      slot: 2
+      match_fitness: 0.95
+      physical: {pace: 16, acceleration: 15, agility: 16, stamina: 14, natural_fitness: 14}
+    - id: 3
+      name: Dan Copeland
+      slot: 3
+      match_fitness: 1.0
+      physical: {pace: 11, acceleration: 10, agility: 11, stamina: 13, natural_fitness: 16}
+    - id: 4
+      name: Ross Tilley
+      slot: 4
+      match_fitness: 0.93
+      physical: {pace: 13, acceleration: 9, agility: 9, stamina: 12, natural_fitness: 15}
+    - id: 5
+      name: Owen Pryce
+      slot: 5
+      match_fitness: 1.0
+      physical: {pace: 15, acceleration: 17, agility: 15, stamina: 13, natural_fitness: 13}
+    - id: 6
+      name: Jude Farrow
+      slot: 6
+      match_fitness: 0.97
+      physical: {pace: 10, acceleration: 12, agility: 12, stamina: 18, natural_fitness: 16}
+    - id: 7
+      name: Callum Voss
+      slot: 7
+      match_fitness: 0.95
+      physical: {pace: 13, acceleration: 15, agility: 13, stamina: 16, natural_fitness: 15}
+    - id: 8
+      name: Niall Brody
+      slot: 8
+      match_fitness: 1.0
+      physical: {pace: 12, acceleration: 14, agility: 14, stamina: 18, natural_fitness: 14}
+    - id: 9
+      name: Theo Lancey
+      slot: 9
+      match_fitness: 0.93
+      physical: {pace: 15, acceleration: 16, agility: 15, stamina: 14, natural_fitness: 13}
+    - id: 10
+      name: Marcus Dell
+      slot: 10
+      match_fitness: 1.0
+      physical: {pace: 19, acceleration: 18, agility: 14, stamina: 12, natural_fitness: 12}
+    - id: 11
+      name: Sam Whitlock
+      slot: 11
+      match_fitness: 0.97
+      physical: {pace: 15, acceleration: 15, agility: 16, stamina: 13, natural_fitness: 11}
   bench:
-    - {id: 12, name: Ben Arden}
-    - {id: 13, name: Lewis Croft}
-    - {id: 14, name: Harvey Stone}
-    - {id: 15, name: Finn Rudd}
-    - {id: 16, name: Max Ellery}
+    - id: 12
+      name: Ben Arden
+      match_fitness: 0.95
+      physical: {pace: 12, acceleration: 9, agility: 12, stamina: 10, natural_fitness: 15}
+    - id: 13
+      name: Lewis Croft
+      match_fitness: 1.0
+      physical: {pace: 13, acceleration: 11, agility: 12, stamina: 12, natural_fitness: 14}
+    - id: 14
+      name: Harvey Stone
+      match_fitness: 0.93
+      physical: {pace: 14, acceleration: 14, agility: 15, stamina: 15, natural_fitness: 16}
+    - id: 15
+      name: Finn Rudd
+      match_fitness: 1.0
+      physical: {pace: 14, acceleration: 11, agility: 13, stamina: 15, natural_fitness: 16}
+    - id: 16
+      name: Max Ellery
+      match_fitness: 0.97
+      physical: {pace: 15, acceleration: 17, agility: 15, stamina: 10, natural_fitness: 12}
 away:
   name: Northgate Athletic
   formation: 4-4-2
   captain: 103
   starters:
-    - {id: 101, name: Luca Ferrand, slot: 1}
-    - {id: 102, name: Pietro Salvi, slot: 2}
-    - {id: 103, name: Andre Molnar, slot: 3}
-    - {id: 104, name: Viktor Hale, slot: 4}
-    - {id: 105, name: Joao Brandt, slot: 5}
-    - {id: 106, name: Mateo Quill, slot: 6}
-    - {id: 107, name: Stefan Orlov, slot: 7}
-    - {id: 108, name: Hugo Peltier, slot: 8}
-    - {id: 109, name: Rafael Durant, slot: 9}
-    - {id: 110, name: Emil Castell, slot: 10}
-    - {id: 111, name: Nico Varga, slot: 11}
+    - id: 101
+      name: Luca Ferrand
+      slot: 1
+      match_fitness: 0.97
+      physical: {pace: 11, acceleration: 10, agility: 14, stamina: 9, natural_fitness: 13}
+    - id: 102
+      name: Pietro Salvi
+      slot: 2
+      match_fitness: 0.95
+      physical: {pace: 14, acceleration: 14, agility: 15, stamina: 15, natural_fitness: 16}
+    - id: 103
+      name: Andre Molnar
+      slot: 3
+      match_fitness: 1.0
+      physical: {pace: 13, acceleration: 9, agility: 9, stamina: 12, natural_fitness: 15}
+    - id: 104
+      name: Viktor Hale
+      slot: 4
+      match_fitness: 0.93
+      physical: {pace: 12, acceleration: 13, agility: 11, stamina: 11, natural_fitness: 13}
+    - id: 105
+      name: Joao Brandt
+      slot: 5
+      match_fitness: 1.0
+      physical: {pace: 14, acceleration: 15, agility: 14, stamina: 17, natural_fitness: 15}
+    - id: 106
+      name: Mateo Quill
+      slot: 6
+      match_fitness: 0.97
+      physical: {pace: 13, acceleration: 15, agility: 13, stamina: 16, natural_fitness: 15}
+    - id: 107
+      name: Stefan Orlov
+      slot: 7
+      match_fitness: 0.95
+      physical: {pace: 12, acceleration: 14, agility: 14, stamina: 18, natural_fitness: 14}
+    - id: 108
+      name: Hugo Peltier
+      slot: 8
+      match_fitness: 1.0
+      physical: {pace: 15, acceleration: 16, agility: 15, stamina: 14, natural_fitness: 13}
+    - id: 109
+      name: Rafael Durant
+      slot: 9
+      match_fitness: 0.93
+      physical: {pace: 19, acceleration: 18, agility: 14, stamina: 12, natural_fitness: 12}
+    - id: 110
+      name: Emil Castell
+      slot: 10
+      match_fitness: 1.0
+      physical: {pace: 15, acceleration: 15, agility: 16, stamina: 13, natural_fitness: 11}
+    - id: 111
+      name: Nico Varga
+      slot: 11
+      match_fitness: 0.97
+      physical: {pace: 17, acceleration: 14, agility: 14, stamina: 12, natural_fitness: 15}
   bench:
-    - {id: 112, name: Pavel Lindt}
-    - {id: 113, name: Dario Fenn}
-    - {id: 114, name: Oscar Belmar}
-    - {id: 115, name: Ivan Rooke}
-    - {id: 116, name: Milan Teague}
+    - id: 112
+      name: Pavel Lindt
+      match_fitness: 0.95
+      physical: {pace: 11, acceleration: 10, agility: 14, stamina: 9, natural_fitness: 13}
+    - id: 113
+      name: Dario Fenn
+      match_fitness: 1.0
+      physical: {pace: 11, acceleration: 10, agility: 11, stamina: 13, natural_fitness: 16}
+    - id: 114
+      name: Oscar Belmar
+      match_fitness: 0.93
+      physical: {pace: 16, acceleration: 13, agility: 13, stamina: 14, natural_fitness: 15}
+    - id: 115
+      name: Ivan Rooke
+      match_fitness: 1.0
+      physical: {pace: 13, acceleration: 15, agility: 15, stamina: 14, natural_fitness: 14}
+    - id: 116
+      name: Milan Teague
+      match_fitness: 0.97
+      physical: {pace: 14, acceleration: 15, agility: 14, stamina: 14, natural_fitness: 14}

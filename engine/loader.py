@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from engine.player import Player
+from engine.player import Attributes, Physical, Player
 from engine.setup import Lineup, LineupSlot, MatchSetup, Team
 from engine.tactic import Formation, FormationSlot, Position, Tactic
 from engine.vec import Vec2
@@ -44,13 +44,22 @@ def load_setup(seed: int, path: Path = DATA_DIR / "sample_match.yaml") -> MatchS
 def _team(raw: dict[str, Any], formations: dict[str, Formation]) -> tuple[Team, Lineup]:
     formation = formations[raw["formation"]]
     starters = tuple(
-        LineupSlot(Player(s["id"], s["name"]), formation.slot(s["slot"])) for s in raw["starters"]
+        LineupSlot(_player(s), formation.slot(s["slot"])) for s in raw["starters"]
     )
-    bench = tuple(Player(b["id"], b["name"]) for b in raw["bench"])
+    bench = tuple(_player(b) for b in raw["bench"])
     squad = tuple(s.player for s in starters) + bench
     captain = next(p for p in squad if p.id == raw["captain"])
     tactic = Tactic(in_possession_shape=formation, out_of_possession_shape=formation)
     return Team(raw["name"], squad, tactic), Lineup(starters, bench, captain)
+
+
+def _player(raw: dict[str, Any]) -> Player:
+    return Player(
+        id=raw["id"],
+        name=raw["name"],
+        match_fitness=raw["match_fitness"],
+        attributes=Attributes(physical=Physical(**raw["physical"])),
+    )
 
 
 def _read(path: Path) -> dict[str, Any]:

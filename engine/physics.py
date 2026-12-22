@@ -1,0 +1,196 @@
+"""Where things are: player movement and ball flight (spec sections 2, 3 and 16)."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from engine import constants as c
+from engine.actions import Delivery
+from engine.attributes import AttributeModel
+from engine.state import Ball, MatchState, PlayerInMatch
+from engine.vec import ZERO2, ZERO3, Vec2, Vec3
+
+SUBSTEP_SECONDS = c.TICK_SECONDS / c.PHYSICS_SUBSTEPS
+
+_LAUNCH_ANGLE = {
+    Delivery.FLOATED: math.radians(c.FLOATED_ANGLE),
+    Delivery.WHIPPED: math.radians(c.WHIPPED_ANGLE),
+    Delivery.DRIVEN: math.radians(c.DRIVEN_ANGLE),
+}
+
+
+@dataclass(frozen=True)
+class ContactWindow:
+    """When the ball is within a height band. Times are seconds from now."""
+
+    start_time: float
+    end_time: float
+    best_point: Vec3  # the ball's position midway through the window
+    incoming_direction: Vec3  # unit vector, or zero for a ball at rest
+
+
+class Physics:
+    def __init__(self, attributes: AttributeModel) -> None:
+        self._attributes = attributes
+
+    def step(self, state: MatchState, dt: float) -> list[Vec3]:
+        """Move everything by `dt`. Returns the ball's path: its start, then each substep."""
+        for p in state.players():
+            self._move_player(p, dt)
+        ball = state.ball
+        path = [ball.position]
+        for _ in range(c.PHYSICS_SUBSTEPS):
+            ball.position, ball.velocity = _advance(
+                ball.position, ball.velocity, dt / c.PHYSICS_SUBSTEPS
+            )
+            path.append(ball.position)
+        return path
+
+    def predict_ball(self, ball: Ball, t: float) -> Vec3:
+        """Where the ball will be in `t` seconds if nobody touches it."""
+        position, velocity = ball.position, ball.velocity
+        whole_steps = int(t / SUBSTEP_SECONDS + 1e-9)
+        for _ in range(whole_steps):
+            position, velocity = _advance(position, velocity, SUBSTEP_SECONDS)
+        rest = max(0.0, t - whole_steps * SUBSTEP_SECONDS)
+        return position + velocity * rest
+
+    def solve_launch(self, start: Vec3, target: Vec3, delivery: Delivery) -> Vec3:
+        """The launch velocity that drops the ball onto `target`.
+
+        A target out of range gets the hardest possible kick, which falls short.
+        """
+        gap = target.ground() - start.ground()
+        distance = gap.length()
+        if distance == 0:
+            return ZERO3
+        angle = _LAUNCH_ANGLE[delivery]
+        flat, up = math.cos(angle), math.sin(angle)
+        direction = Vec3(gap.x / distance * flat, gap.y / distance * flat, up)
+
+        low, high = 0.0, c.MAX_LAUNCH_SPEED
+        if _carry(start, direction * high, target.z) <= distance:
+            return direction * high
+        while True:
+            speed = (low + high) / 2
+            error = _carry(start, direction * speed, target.z) - distance
+            if abs(error) <= c.LAUNCH_TOLERANCE or high - low < 1e-6:
+                return direction * speed
+            if error < 0:
+                low = speed
+            else:
+                high = speed
+
+    def contact_window(
+        self, ball: Ball, min_height: float, max_height: float
+    ) -> ContactWindow | None:
+        """The first time the ball is between two heights, or None if it never is."""
+        start_time = end_time = None
+        for i, (before, after) in enumerate(_segments(ball)):
+            overlap = _share_in_band(before.z, after.z, min_height, max_height)
+            if overlap is not None:
+                enter, leave = overlap
+                if start_time is None:
+                    start_time = (i + enter) * SUBSTEP_SECONDS
+                end_time = (i + leave) * SUBSTEP_SECONDS
+            if start_time is not None and (overlap is None or overlap[1] < 1.0):
+                break
+        if start_time is None or end_time is None:
+            return None
+        middle = (start_time + end_time) / 2
+        point = self.predict_ball(ball, middle)
+        travel = self.predict_ball(ball, middle + SUBSTEP_SECONDS / 2) - point
+        length = travel.length()
+        direction = travel * (1 / length) if length > 0 else ZERO3
+        return ContactWindow(start_time, end_time, point, direction)
+
+    def _move_player(self, p: PlayerInMatch, dt: float) -> None:
+        """Change velocity toward the desired one at a limited rate, then hold it."""
+        change = p.desired_velocity - p.velocity
+        size = change.length()
+        if size == 0:
+            if p.velocity != ZERO2:
+                p.position = p.position + p.velocity * dt
+            return
+        slowing_or_turning = change.dot(p.velocity) < 0
+        rate = (
+            self._attributes.braking(p)
+            if slowing_or_turning
+            else self._attributes.acceleration(p)
+        )
+        ramp = min(dt, size / rate)
+        new_velocity = (
+            p.desired_velocity if ramp < dt else p.velocity + change * (rate * ramp / size)
+        )
+        p.position = (
+            p.position + (p.velocity + new_velocity) * (ramp / 2) + new_velocity * (dt - ramp)
+        )
+        p.velocity = new_velocity
+
+
+def _advance(position: Vec3, velocity: Vec3, dt: float) -> tuple[Vec3, Vec3]:
+    """One substep of ball movement, in the air or along the ground."""
+    if velocity == ZERO3 and position.z <= 0:
+        return position, velocity
+    if position.z <= 0 and velocity.z <= 0:
+        return _roll(position, velocity, dt)
+    drag = 1.0 - c.AIR_DRAG * velocity.length() * dt
+    vx, vy = velocity.x * drag, velocity.y * drag
+    vz = velocity.z * drag - c.GRAVITY * dt
+    x, y, z = position.x + vx * dt, position.y + vy * dt, position.z + vz * dt
+    if z <= 0 and vz < 0:
+        z = 0.0
+        vx, vy = vx * c.BOUNCE_GRIP, vy * c.BOUNCE_GRIP
+        vz = -vz * c.BOUNCE_RESTITUTION
+        if vz < c.MIN_BOUNCE_SPEED:
+            vz = 0.0
+    return Vec3(x, y, z), Vec3(vx, vy, vz)
+
+
+def _roll(position: Vec3, velocity: Vec3, dt: float) -> tuple[Vec3, Vec3]:
+    speed = velocity.length()
+    slower = speed - (c.ROLLING_DECELERATION + c.AIR_DRAG * speed * speed) * dt
+    if slower <= 0:
+        return position, ZERO3
+    velocity = velocity * (slower / speed)
+    return position + velocity * dt, velocity
+
+
+def _segments(ball: Ball) -> Iterator[tuple[Vec3, Vec3]]:
+    """The ball's future path as substep-long pieces."""
+    position, velocity = ball.position, ball.velocity
+    for _ in range(round(c.CONTACT_HORIZON_SECONDS / SUBSTEP_SECONDS)):
+        before = position
+        position, velocity = _advance(position, velocity, SUBSTEP_SECONDS)
+        yield before, position
+
+
+def _share_in_band(
+    before: float, after: float, low: float, high: float
+) -> tuple[float, float] | None:
+    """The part of a straight height change (0 to 1) spent between `low` and `high`."""
+    change = after - before
+    if change == 0:
+        return (0.0, 1.0) if low <= before <= high else None
+    a, b = sorted(((low - before) / change, (high - before) / change))
+    enter, leave = max(0.0, a), min(1.0, b)
+    return (enter, leave) if enter <= leave else None
+
+
+def _carry(start: Vec3, velocity: Vec3, height: float) -> float:
+    """Ground distance covered when the ball comes down to `height`; 0 if it never gets there."""
+    position = start
+    while True:
+        before = position
+        position, velocity = _advance(position, velocity, SUBSTEP_SECONDS)
+        descending = position.z < before.z
+        if descending and position.z <= height:
+            if before.z < height:
+                return 0.0
+            share = (before.z - height) / (before.z - position.z)
+            landing = before + (position - before) * share
+            return landing.ground().distance_to(start.ground())
+        if position.z <= 0 and velocity.z <= 0:
+            return 0.0

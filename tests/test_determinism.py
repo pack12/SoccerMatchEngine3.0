@@ -7,21 +7,21 @@ from pathlib import Path
 
 from engine.match import MatchEngine
 from engine.loader import load_setup
-from helpers import Watcher, play, positions
+from helpers import Watcher, play, everything
 
 ROOT = Path(__file__).resolve().parent.parent
 
 FINGERPRINT = """
 import hashlib
-from helpers import Watcher, play, positions
-w = Watcher(lambda s: (s.kick_off_team.name, positions(s)))
+from helpers import Watcher, play, everything
+w = Watcher(lambda s: (s.kick_off_team.name, everything(s)))
 log = play(7, w).log.to_bytes()
 print(hashlib.sha256(log + repr(w.seen).encode()).hexdigest())
 """
 
 
 def test_same_seed_gives_identical_log_and_movement():
-    first, second = Watcher(positions), Watcher(positions)
+    first, second = Watcher(everything), Watcher(everything)
     log = play(7, first).log.to_bytes()
     assert log and log == play(7, second).log.to_bytes()
     assert first.seen == second.seen

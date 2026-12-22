@@ -1,4 +1,4 @@
-# Soccer match engine design (v25)
+# Soccer match engine design (v26)
 
 > **Purpose:** The match engine takes two teams, their lineups, their tactics and a seed. It simulates 90 minutes tick by tick, with players deciding and moving and the ball following physics. It produces a result, stats and an event log, and a renderer can watch it live.
 
@@ -44,6 +44,7 @@
 | v23 | Counter-attack | Transition instructions (on win, on loss), `TransitionState`, `TransitionEvaluator`, transition jobs, decision urgency, `PossessionTracker` and `Possession`, counter-attack stats |
 | v24 | Keeper distribution | Ball-in-hands state and the 8-second rule, keeper protection and double handling, Kicking and Throwing, keeper distribution instructions, `chooseDistribution()`, throw and kick styles, `DropToFeet`, distribution plan, pass types |
 | v25 | Milestone 1 build | `MatchState.players()` is derived from both teams' `onPitch` (sorted by id), not stored; `Tactic.anchorFor` takes the player, since it needs his settings |
+| v26 | Milestone 2 build | 10 physics substeps per tick, with contacts checked along the ball's path; `predictBall` takes the ball; attributes on a 1-20 scale; `PlayerInMatch.desiredVelocity`, `MoveTo.intensity`, and top speed, acceleration, braking, drain and recovery on `AttributeModel` |
 
 ---
 
@@ -146,6 +147,7 @@ class PlayerInMatch {
   +isGoalkeeper: bool
   +position: Vec2
   +velocity: Vec2
+  +desiredVelocity: Vec2
   +facing: float
   +armPose: ArmPose
   +jumpStartTick: int?
@@ -282,8 +284,8 @@ class Pitch {
   +crossedGoalLine(ball) bool
 }
 class Physics {
-  +step(state, dt)
-  +predictBall(t) Vec3
+  +step(state, dt) List~Vec3~
+  +predictBall(ball, t) Vec3
   +solveLaunch(from, target, delivery) Vec3
   +contactWindow(ball, minHeight, maxHeight) ContactWindow
   +bodyContactPart(ball, p) BodyPart
@@ -673,6 +675,7 @@ class Action {
 }
 class MoveTo {
   +target: Vec2
+  +intensity: Intensity
 }
 class MakeRun {
   +target: Vec2
@@ -1091,6 +1094,11 @@ class Trait {
 class AttributeModel {
   +effective(p, attr, state) float
   +fatigueFactor(p, group) float
+  +topSpeed(p) float
+  +acceleration(p) float
+  +braking(p) float
+  +drainFactor(p) float
+  +recoveryFactor(p) float
   +lapseChance(p, state) float
   +successShift(value) float
   +errorSpread(value) float
@@ -1149,6 +1157,8 @@ KeeperResolver ..> AttributeModel : successShift
 Steering ..> AttributeModel : pace, acceleration
 ConditionModel ..> AttributeModel : stamina
 ```
+
+**Scale:** every attribute is a whole number from 1 (worst) to 20 (best).
 
 **Which attributes affect which step**
 
@@ -2527,6 +2537,8 @@ FULL_TIME --> [*] : build MatchResult
 ---
 
 ## 16. One tick
+
+**Substeps:** each 0.25 s tick has 10 physics substeps of 0.025 s, because a 30 m/s ball moves 7.5 m in a tick. `Physics.step()` returns the ball's path through them, and touches and line crossings are checked along that path, not only at the end of the tick.
 
 ```mermaid
 sequenceDiagram

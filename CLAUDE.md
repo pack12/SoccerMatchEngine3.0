@@ -4,7 +4,7 @@ A Football Manager–style soccer match simulation engine in Python. Players are
 
 ## The spec
 
-`docs/match-engine-design.md` is the spec (currently v25). Read the relevant section before working on any part of the engine.
+`docs/match-engine-design.md` is the spec (currently v26). Read the relevant section before working on any part of the engine.
 
 - Class names, fields and relationships come from its diagrams. Don't invent parallel structures.
 - Every number in it (weights, curves, thresholds) is a **placeholder** to be tuned during calibration. Put them in named constants or config, never inline magic numbers.

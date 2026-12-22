@@ -5,7 +5,7 @@ import pytest
 
 from engine.match import MatchEngine
 from engine.loader import load_setup
-from helpers import Watcher, play, positions
+from helpers import Watcher, play, everything
 from view.pygame_renderer import MAX_SPEED, PygameRenderer, ViewerClosed
 
 
@@ -26,7 +26,7 @@ def viewer(monkeypatch):
 
 
 def test_watching_does_not_change_the_match(viewer):
-    alone, watched = Watcher(positions), Watcher(positions)
+    alone, watched = Watcher(everything), Watcher(everything)
     log = play(3, alone).log.to_bytes()
     assert play(3, viewer, watched).log.to_bytes() == log
     assert alone.seen == watched.seen
