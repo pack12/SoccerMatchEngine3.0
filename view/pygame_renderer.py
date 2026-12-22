@@ -1,0 +1,152 @@
+"""A minimal live viewer (spec section 2, Renderer).
+
+The engine calls `on_tick`; this class draws until that tick's screen time has passed.
+Frame timing stays in here and never reaches the simulation.
+"""
+
+from __future__ import annotations
+
+import pygame
+
+from engine.constants import TICK_SECONDS
+from engine.pitch import Pitch, Rect
+from engine.state import MatchState
+from engine.vec import Vec2
+from view.snapshot import PlayerView, Snapshot
+
+FPS = 60
+SCALE = 10  # pixels per metre
+MARGIN = 40
+HEADER = 50
+LINE = 2
+PLAYER_RADIUS = 11
+MIN_SPEED, MAX_SPEED = 1, 512
+
+GRASS = (46, 125, 60)
+WHITE = (240, 240, 240)
+HEADER_BACKGROUND = (24, 28, 34)
+HOME, HOME_KEEPER = (200, 40, 50), (240, 170, 40)
+AWAY, AWAY_KEEPER = (40, 80, 190), (120, 60, 160)
+
+
+class ViewerClosed(Exception):
+    """The user closed the window."""
+
+
+class PygameRenderer:
+    def __init__(self, speed: int = 8) -> None:
+        pygame.init()
+        self._pitch = Pitch()
+        self._size = (
+            int(self._pitch.length * SCALE) + 2 * MARGIN,
+            int(self._pitch.width * SCALE) + 2 * MARGIN + HEADER,
+        )
+        self._screen = pygame.display.set_mode(self._size)
+        pygame.display.set_caption("Soccer match engine")
+        self._title_font = pygame.font.Font(None, 30)
+        self._label_font = pygame.font.Font(None, 17)
+        self._frame_clock = pygame.time.Clock()
+        self._speed = max(MIN_SPEED, min(MAX_SPEED, speed))
+        self._paused = False
+        self._screen_time_owed = 0.0
+        self._previous: Snapshot | None = None
+        self._current: Snapshot | None = None
+
+    def on_tick(self, state: MatchState) -> None:
+        self._previous, self._current = self._current, Snapshot.of(state)
+        self._screen_time_owed += TICK_SECONDS / self._speed
+        # At high speeds several ticks share a frame, so some ticks draw nothing.
+        while self._paused or self._screen_time_owed >= 1 / FPS:
+            self._handle_input()
+            if not self._paused:
+                self._screen_time_owed -= 1 / FPS
+            owed_fraction = self._screen_time_owed * self._speed / TICK_SECONDS
+            self._draw(progress=max(0.0, min(1.0, 1 - owed_fraction)))
+            self._frame_clock.tick(FPS)
+
+    def hold(self) -> None:
+        """Keep the last frame up until the window is closed."""
+        while True:
+            self._handle_input()
+            self._draw(progress=1.0)
+            self._frame_clock.tick(FPS)
+
+    def close(self) -> None:
+        pygame.quit()
+
+    def _handle_input(self) -> None:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                raise ViewerClosed
+            if event.type != pygame.KEYDOWN:
+                continue
+            if event.key == pygame.K_ESCAPE:
+                raise ViewerClosed
+            if event.key == pygame.K_SPACE:
+                self._paused = not self._paused
+            elif event.key == pygame.K_UP:
+                self._speed = min(MAX_SPEED, self._speed * 2)
+            elif event.key == pygame.K_DOWN:
+                self._speed = max(MIN_SPEED, self._speed // 2)
+
+    def _draw(self, progress: float) -> None:
+        if self._current is None:
+            return
+        self._screen.fill(GRASS)
+        self._draw_pitch()
+        for player_id, player in self._current.players.items():
+            self._draw_player(player, self._position(player_id, player, progress))
+        self._draw_header(self._current)
+        pygame.display.flip()
+
+    def _position(self, player_id: int, player: PlayerView, progress: float) -> Vec2:
+        """Smooth movement between the last two ticks."""
+        before = self._previous.players.get(player_id) if self._previous else None
+        if before is None:
+            return player.position
+        return before.position + (player.position - before.position) * progress
+
+    def _draw_pitch(self) -> None:
+        half_length, half_width = self._pitch.length / 2, self._pitch.width / 2
+        self._draw_rect(Rect(-half_length, -half_width, half_length, half_width))
+        for area in (*self._pitch.penalty_areas, *self._pitch.goal_areas):
+            self._draw_rect(area)
+        halfway = self._pitch.halfway_line
+        top, bottom = Vec2(halfway, half_width), Vec2(halfway, -half_width)
+        pygame.draw.line(self._screen, WHITE, self._to_screen(top), self._to_screen(bottom), LINE)
+        centre = self._to_screen(self._pitch.centre_spot)
+        radius = int(self._pitch.centre_circle_radius * SCALE)
+        pygame.draw.circle(self._screen, WHITE, centre, radius, LINE)
+        pygame.draw.circle(self._screen, WHITE, centre, 2 * LINE)
+
+    def _draw_rect(self, rect: Rect) -> None:
+        left, top = self._to_screen(Vec2(rect.min_x, rect.max_y))
+        right, bottom = self._to_screen(Vec2(rect.max_x, rect.min_y))
+        pygame.draw.rect(self._screen, WHITE, (left, top, right - left, bottom - top), LINE)
+
+    def _draw_player(self, player: PlayerView, position: Vec2) -> None:
+        if player.is_home:
+            colour = HOME_KEEPER if player.is_goalkeeper else HOME
+        else:
+            colour = AWAY_KEEPER if player.is_goalkeeper else AWAY
+        centre = self._to_screen(position)
+        pygame.draw.circle(self._screen, colour, centre, PLAYER_RADIUS)
+        pygame.draw.circle(self._screen, WHITE, centre, PLAYER_RADIUS, 1)
+        label = self._label_font.render(player.label, True, WHITE)
+        self._screen.blit(label, label.get_rect(center=centre))
+
+    def _draw_header(self, snapshot: Snapshot) -> None:
+        pygame.draw.rect(self._screen, HEADER_BACKGROUND, (0, 0, self._size[0], HEADER))
+        period = snapshot.period.value.replace("_", " ").capitalize()
+        speed = "Paused" if self._paused else f"{self._speed}x"
+        middle = HEADER // 2
+        title = self._title_font.render(snapshot.score_line, True, WHITE)
+        self._screen.blit(title, title.get_rect(midleft=(MARGIN, middle)))
+        status = self._title_font.render(f"{period}  {snapshot.minute}'  {speed}", True, WHITE)
+        self._screen.blit(status, status.get_rect(midright=(self._size[0] - MARGIN, middle)))
+
+    def _to_screen(self, point: Vec2) -> tuple[int, int]:
+        """Pitch metres to pixels. Screen y grows downward, so +y is drawn at the top."""
+        x = MARGIN + (point.x + self._pitch.length / 2) * SCALE
+        y = HEADER + MARGIN + (self._pitch.width / 2 - point.y) * SCALE
+        return round(x), round(y)
