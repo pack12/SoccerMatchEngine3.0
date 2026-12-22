@@ -12,6 +12,7 @@ from engine.actions import (
     Header,
     Intensity,
     Jockey,
+    MakeRun,
     MoveTo,
     Shoot,
     Tackle,
@@ -39,7 +40,7 @@ class Steering:
             return p.velocity  # he keeps running onto the ball
         if isinstance(intent, Dribble):
             return intent.direction * self._attributes.carry_speed(p)
-        if isinstance(intent, MoveTo):
+        if isinstance(intent, (MoveTo, MakeRun)):
             target, intensity = intent.target, intent.intensity
         elif isinstance(intent, Tackle):
             target, intensity = intent.target.position, Intensity.SPRINT

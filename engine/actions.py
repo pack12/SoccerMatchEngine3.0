@@ -51,6 +51,26 @@ class MoveTo(Action):
     intensity: Intensity
 
 
+class RunType(Enum):
+    SHOW_FOR_BALL = "SHOW_FOR_BALL"
+    RUN_IN_BEHIND = "RUN_IN_BEHIND"
+    LATE_BOX_RUN = "LATE_BOX_RUN"
+    OVERLAP = "OVERLAP"
+    UNDERLAP = "UNDERLAP"
+    THIRD_MAN = "THIRD_MAN"
+    RECOVERY = "RECOVERY"
+
+
+@dataclass(frozen=True)
+class MakeRun(Action):
+    """A run he commits to, unless something important changes."""
+
+    target: Vec2
+    run_type: RunType
+    intensity: Intensity
+    started_tick: int
+
+
 @dataclass(frozen=True)
 class Pass(Action):
     receiver: PlayerInMatch
