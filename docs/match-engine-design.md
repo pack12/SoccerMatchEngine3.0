@@ -1,4 +1,4 @@
-# Soccer match engine design (v24)
+# Soccer match engine design (v25)
 
 > **Purpose:** The match engine takes two teams, their lineups, their tactics and a seed. It simulates 90 minutes tick by tick, with players deciding and moving and the ball following physics. It produces a result, stats and an event log, and a renderer can watch it live.
 
@@ -43,6 +43,7 @@
 | v22 | Corners, free kicks, throw-ins, goal kicks | `SetPiecePlan` with jobs, delivery and defensive scheme, restart phases and quick restarts, `WallBuilder`, restart-specific referee rules, `ThrowIn`, cross swing, `FREE_KICK`, Corners, Free Kick Taking and Long Throws, goal-kick style, set-piece tagging |
 | v23 | Counter-attack | Transition instructions (on win, on loss), `TransitionState`, `TransitionEvaluator`, transition jobs, decision urgency, `PossessionTracker` and `Possession`, counter-attack stats |
 | v24 | Keeper distribution | Ball-in-hands state and the 8-second rule, keeper protection and double handling, Kicking and Throwing, keeper distribution instructions, `chooseDistribution()`, throw and kick styles, `DropToFeet`, distribution plan, pass types |
+| v25 | Milestone 1 build | `MatchState.players()` is derived from both teams' `onPitch` (sorted by id), not stored; `Tactic.anchorFor` takes the player, since it needs his settings |
 
 ---
 
@@ -189,7 +190,7 @@ class MatchState {
   +status: PlayStatus
   +restart: Restart?
   +ball: Ball
-  +players: List~PlayerInMatch~
+  +players() List~PlayerInMatch~
   +teams: Map~Team, TeamInMatch~
   +ballOwner: PlayerInMatch?
   +teamInPossession: Team?
@@ -561,7 +562,7 @@ MatchClock --> Period
 MatchState --> PlayStatus
 MatchState --> Phase
 MatchState *-- Ball
-MatchState *-- "22" PlayerInMatch
+MatchState ..> PlayerInMatch : players() from both onPitch lists, sorted by id
 MatchState *-- "0..1" Restart
 Restart --> RestartType
 Restart --> RestartPhase
@@ -1216,7 +1217,7 @@ class Tactic {
   +goalKickStyle: GoalKickStyle
   +takerFor(restart, onPitch) Player
   +planFor(restart) SetPiecePlan
-  +anchorFor(slot, state) Vec2
+  +anchorFor(p, state) Vec2
 }
 class Formation {
   +name: str
