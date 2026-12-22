@@ -60,6 +60,23 @@ class AttributeModel:
         composure = p.player.attributes.mental.composure - c.AVERAGE_ATTRIBUTE
         return min(1.0, total) * (1 - c.PRESSURE_PER_COMPOSURE * composure)
 
+    def run_willingness(self, p: PlayerInMatch) -> float:
+        """How ready he is for a demanding run, 0 to 1. Tired legs make him less so."""
+        work_rate = c.WILLINGNESS_BASE + c.WILLINGNESS_PER_POINT * (
+            p.player.attributes.mental.work_rate
+        )
+        tired = c.WILLINGNESS_CONDITION * (1 - p.condition)
+        out_of_breath = c.WILLINGNESS_ENERGY * (1 - p.sprint_energy)
+        return max(0.0, min(1.0, work_rate * (1 - tired) * (1 - out_of_breath)))
+
+    def support_chance(self, p: PlayerInMatch) -> float:
+        """How likely he is to answer a teammate who needs help."""
+        return c.SUPPORT_BASE + c.SUPPORT_PER_TEAMWORK * p.player.attributes.mental.teamwork
+
+    def space_temperature(self, p: PlayerInMatch) -> float:
+        """How random his choice of space is. Good Off the Ball finds the best spot."""
+        return c.SPACE_TEMPERATURE * self.error_spread(p.player.attributes.mental.off_the_ball)
+
     def option_temperature(self, p: PlayerInMatch, state: MatchState) -> float:
         """How random his choices are. Good Decisions means the best option nearly always."""
         spread = self.error_spread(p.player.attributes.mental.decisions)

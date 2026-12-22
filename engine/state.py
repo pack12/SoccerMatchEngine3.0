@@ -116,15 +116,18 @@ class MatchState:
         That's the furthest forward of the ball, the second-last opponent and halfway.
         """
         forward = self.attacking_direction[team]
-        opponents = sorted(
-            (p.position.x * forward for p in self.teams[self.opponent(team)].on_pitch),
-            reverse=True,
-        )
-        second_last = opponents[1] if len(opponents) > 1 else -math.inf
+        last = second_last = -math.inf
+        for p in self.teams[self.opponent(team)].on_pitch:
+            x = p.position.x * forward
+            if x > last:
+                last, second_last = x, last
+            elif x > second_last:
+                second_last = x
         return max(0.0, self.ball.position.x * forward, second_last)
 
     def opponent(self, team: Team) -> Team:
-        return next(t for t in self.teams if t is not team)
+        first, second = self.teams
+        return second if team is first else first
 
     def players(self) -> list[PlayerInMatch]:
         """Everyone on the pitch in the stable processing order: sorted by id."""

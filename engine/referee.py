@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 
 from engine import constants as c
-from engine.actions import MoveTo
+from engine.actions import MakeRun, MoveTo
 from engine.events import EventLog, EventType, GoalOutcome, MatchEvent
 from engine.pitch import Exit, Pitch
 from engine.possession import PossessionTracker
@@ -126,7 +126,7 @@ class Referee:
     def enforce_distances(self, state: MatchState) -> None:
         """While the ball is dead, send anyone heading for an illegal spot to a legal one."""
         for p in state.players():
-            if isinstance(p.intent, MoveTo):
+            if isinstance(p.intent, (MoveTo, MakeRun)):
                 spot = self.legal_spot(p, p.intent.target, state)
                 p.intent = MoveTo(spot, p.intent.intensity)
 

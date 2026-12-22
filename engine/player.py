@@ -45,6 +45,9 @@ class Mental(_AttributeGroup):
     vision: int
     composure: int
     flair: int
+    off_the_ball: int
+    work_rate: int
+    teamwork: int
 
 
 @dataclass(frozen=True)

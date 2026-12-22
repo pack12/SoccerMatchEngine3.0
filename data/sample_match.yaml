@@ -12,7 +12,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 11
       technical: {passing: 10, crossing: 5, finishing: 5, heading: 7, first_touch: 12, dribbling: 5, tackling: 6, marking: 7, technique: 11}
-      mental: {anticipation: 14, decisions: 13, vision: 11, composure: 13, flair: 5}
+      mental: {anticipation: 14, decisions: 13, vision: 11, composure: 13, flair: 5, off_the_ball: 3, work_rate: 10, teamwork: 12}
       physical: {pace: 12, acceleration: 9, agility: 12, balance: 10, strength: 13, jumping_reach: 12, stamina: 10, natural_fitness: 15}
       goalkeeping: {reflexes: 16, handling: 12, aerial_reach: 11}
     - id: 2
@@ -23,7 +23,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 14
       technical: {passing: 12, crossing: 15, finishing: 10, heading: 9, first_touch: 12, dribbling: 11, tackling: 11, marking: 11, technique: 13}
-      mental: {anticipation: 15, decisions: 12, vision: 12, composure: 12, flair: 11}
+      mental: {anticipation: 15, decisions: 12, vision: 12, composure: 12, flair: 11, off_the_ball: 14, work_rate: 15, teamwork: 15}
       physical: {pace: 16, acceleration: 15, agility: 16, balance: 15, strength: 10, jumping_reach: 12, stamina: 14, natural_fitness: 14}
     - id: 3
       name: Dan Copeland
@@ -33,7 +33,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 9
       technical: {passing: 9, crossing: 7, finishing: 7, heading: 14, first_touch: 10, dribbling: 7, tackling: 15, marking: 14, technique: 9}
-      mental: {anticipation: 13, decisions: 12, vision: 7, composure: 11, flair: 5}
+      mental: {anticipation: 13, decisions: 12, vision: 7, composure: 11, flair: 5, off_the_ball: 9, work_rate: 10, teamwork: 13}
       physical: {pace: 11, acceleration: 10, agility: 11, balance: 14, strength: 17, jumping_reach: 17, stamina: 13, natural_fitness: 16}
     - id: 4
       name: Ross Tilley
@@ -43,7 +43,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 12
       technical: {passing: 11, crossing: 8, finishing: 7, heading: 13, first_touch: 11, dribbling: 8, tackling: 16, marking: 17, technique: 8}
-      mental: {anticipation: 13, decisions: 13, vision: 9, composure: 11, flair: 4}
+      mental: {anticipation: 13, decisions: 13, vision: 9, composure: 11, flair: 4, off_the_ball: 7, work_rate: 14, teamwork: 14}
       physical: {pace: 13, acceleration: 9, agility: 9, balance: 11, strength: 15, jumping_reach: 15, stamina: 12, natural_fitness: 15}
     - id: 5
       name: Owen Pryce
@@ -53,7 +53,7 @@ home:
       preferred_foot: LEFT
       weak_foot: 15
       technical: {passing: 15, crossing: 12, finishing: 7, heading: 11, first_touch: 14, dribbling: 11, tackling: 13, marking: 13, technique: 13}
-      mental: {anticipation: 13, decisions: 13, vision: 12, composure: 13, flair: 10}
+      mental: {anticipation: 13, decisions: 13, vision: 12, composure: 13, flair: 10, off_the_ball: 12, work_rate: 17, teamwork: 12}
       physical: {pace: 15, acceleration: 17, agility: 15, balance: 13, strength: 12, jumping_reach: 11, stamina: 13, natural_fitness: 13}
     - id: 6
       name: Jude Farrow
@@ -63,7 +63,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 10
       technical: {passing: 16, crossing: 9, finishing: 11, heading: 14, first_touch: 15, dribbling: 10, tackling: 13, marking: 11, technique: 15}
-      mental: {anticipation: 16, decisions: 14, vision: 13, composure: 15, flair: 10}
+      mental: {anticipation: 16, decisions: 14, vision: 13, composure: 15, flair: 10, off_the_ball: 9, work_rate: 15, teamwork: 18}
       physical: {pace: 10, acceleration: 12, agility: 12, balance: 14, strength: 13, jumping_reach: 11, stamina: 18, natural_fitness: 16}
     - id: 7
       name: Callum Voss
@@ -73,7 +73,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 13
       technical: {passing: 14, crossing: 10, finishing: 11, heading: 10, first_touch: 14, dribbling: 15, tackling: 11, marking: 10, technique: 16}
-      mental: {anticipation: 15, decisions: 13, vision: 14, composure: 11, flair: 11}
+      mental: {anticipation: 15, decisions: 13, vision: 14, composure: 11, flair: 11, off_the_ball: 15, work_rate: 15, teamwork: 16}
       physical: {pace: 13, acceleration: 15, agility: 13, balance: 12, strength: 11, jumping_reach: 13, stamina: 16, natural_fitness: 15}
     - id: 8
       name: Niall Brody
@@ -83,7 +83,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 8
       technical: {passing: 14, crossing: 13, finishing: 12, heading: 10, first_touch: 13, dribbling: 14, tackling: 12, marking: 11, technique: 13}
-      mental: {anticipation: 14, decisions: 16, vision: 15, composure: 13, flair: 11}
+      mental: {anticipation: 14, decisions: 16, vision: 15, composure: 13, flair: 11, off_the_ball: 13, work_rate: 14, teamwork: 14}
       physical: {pace: 12, acceleration: 14, agility: 14, balance: 11, strength: 10, jumping_reach: 11, stamina: 18, natural_fitness: 14}
     - id: 9
       name: Theo Lancey
@@ -93,7 +93,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 11
       technical: {passing: 13, crossing: 16, finishing: 11, heading: 7, first_touch: 13, dribbling: 14, tackling: 6, marking: 7, technique: 14}
-      mental: {anticipation: 11, decisions: 13, vision: 14, composure: 12, flair: 18}
+      mental: {anticipation: 11, decisions: 13, vision: 14, composure: 12, flair: 18, off_the_ball: 15, work_rate: 14, teamwork: 11}
       physical: {pace: 15, acceleration: 16, agility: 15, balance: 13, strength: 11, jumping_reach: 11, stamina: 14, natural_fitness: 13}
     - id: 10
       name: Marcus Dell
@@ -103,7 +103,7 @@ home:
       preferred_foot: LEFT
       weak_foot: 14
       technical: {passing: 14, crossing: 14, finishing: 11, heading: 10, first_touch: 15, dribbling: 16, tackling: 6, marking: 6, technique: 15}
-      mental: {anticipation: 10, decisions: 10, vision: 12, composure: 11, flair: 17}
+      mental: {anticipation: 10, decisions: 10, vision: 12, composure: 11, flair: 17, off_the_ball: 13, work_rate: 12, teamwork: 10}
       physical: {pace: 19, acceleration: 18, agility: 14, balance: 14, strength: 12, jumping_reach: 9, stamina: 12, natural_fitness: 12}
     - id: 11
       name: Sam Whitlock
@@ -113,7 +113,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 9
       technical: {passing: 13, crossing: 9, finishing: 13, heading: 14, first_touch: 16, dribbling: 15, tackling: 8, marking: 6, technique: 15}
-      mental: {anticipation: 13, decisions: 13, vision: 10, composure: 13, flair: 11}
+      mental: {anticipation: 13, decisions: 13, vision: 10, composure: 13, flair: 11, off_the_ball: 15, work_rate: 13, teamwork: 12}
       physical: {pace: 15, acceleration: 15, agility: 16, balance: 13, strength: 14, jumping_reach: 13, stamina: 13, natural_fitness: 11}
   bench:
     - id: 12
@@ -123,7 +123,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 12
       technical: {passing: 10, crossing: 5, finishing: 5, heading: 7, first_touch: 12, dribbling: 5, tackling: 6, marking: 7, technique: 11}
-      mental: {anticipation: 14, decisions: 13, vision: 11, composure: 13, flair: 5}
+      mental: {anticipation: 14, decisions: 13, vision: 11, composure: 13, flair: 5, off_the_ball: 3, work_rate: 10, teamwork: 12}
       physical: {pace: 12, acceleration: 9, agility: 12, balance: 10, strength: 13, jumping_reach: 12, stamina: 10, natural_fitness: 15}
       goalkeeping: {reflexes: 16, handling: 12, aerial_reach: 11}
     - id: 13
@@ -133,7 +133,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 15
       technical: {passing: 10, crossing: 9, finishing: 9, heading: 14, first_touch: 10, dribbling: 6, tackling: 13, marking: 14, technique: 10}
-      mental: {anticipation: 16, decisions: 13, vision: 10, composure: 13, flair: 6}
+      mental: {anticipation: 16, decisions: 13, vision: 10, composure: 13, flair: 6, off_the_ball: 9, work_rate: 12, teamwork: 15}
       physical: {pace: 13, acceleration: 11, agility: 12, balance: 15, strength: 14, jumping_reach: 16, stamina: 12, natural_fitness: 14}
     - id: 14
       name: Harvey Stone
@@ -142,7 +142,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 10
       technical: {passing: 11, crossing: 13, finishing: 8, heading: 9, first_touch: 12, dribbling: 12, tackling: 13, marking: 11, technique: 12}
-      mental: {anticipation: 12, decisions: 11, vision: 9, composure: 10, flair: 10}
+      mental: {anticipation: 12, decisions: 11, vision: 9, composure: 10, flair: 10, off_the_ball: 14, work_rate: 13, teamwork: 13}
       physical: {pace: 14, acceleration: 14, agility: 15, balance: 14, strength: 13, jumping_reach: 13, stamina: 15, natural_fitness: 16}
     - id: 15
       name: Finn Rudd
@@ -151,7 +151,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 13
       technical: {passing: 15, crossing: 13, finishing: 11, heading: 8, first_touch: 14, dribbling: 14, tackling: 12, marking: 12, technique: 12}
-      mental: {anticipation: 13, decisions: 14, vision: 15, composure: 12, flair: 11}
+      mental: {anticipation: 13, decisions: 14, vision: 15, composure: 12, flair: 11, off_the_ball: 14, work_rate: 17, teamwork: 14}
       physical: {pace: 14, acceleration: 11, agility: 13, balance: 10, strength: 12, jumping_reach: 11, stamina: 15, natural_fitness: 16}
     - id: 16
       name: Max Ellery
@@ -160,7 +160,7 @@ home:
       preferred_foot: RIGHT
       weak_foot: 8
       technical: {passing: 14, crossing: 8, finishing: 14, heading: 15, first_touch: 15, dribbling: 13, tackling: 6, marking: 7, technique: 14}
-      mental: {anticipation: 13, decisions: 14, vision: 12, composure: 16, flair: 13}
+      mental: {anticipation: 13, decisions: 14, vision: 12, composure: 16, flair: 13, off_the_ball: 15, work_rate: 14, teamwork: 9}
       physical: {pace: 15, acceleration: 17, agility: 15, balance: 14, strength: 15, jumping_reach: 14, stamina: 10, natural_fitness: 12}
 away:
   name: Northgate Athletic
@@ -175,7 +175,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 15
       technical: {passing: 9, crossing: 8, finishing: 6, heading: 5, first_touch: 9, dribbling: 4, tackling: 3, marking: 5, technique: 10}
-      mental: {anticipation: 14, decisions: 12, vision: 10, composure: 14, flair: 6}
+      mental: {anticipation: 14, decisions: 12, vision: 10, composure: 14, flair: 6, off_the_ball: 7, work_rate: 11, teamwork: 14}
       physical: {pace: 11, acceleration: 10, agility: 14, balance: 13, strength: 12, jumping_reach: 15, stamina: 9, natural_fitness: 13}
       goalkeeping: {reflexes: 15, handling: 13, aerial_reach: 12}
     - id: 102
@@ -186,7 +186,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 10
       technical: {passing: 11, crossing: 13, finishing: 8, heading: 9, first_touch: 12, dribbling: 12, tackling: 13, marking: 11, technique: 12}
-      mental: {anticipation: 12, decisions: 11, vision: 9, composure: 10, flair: 10}
+      mental: {anticipation: 12, decisions: 11, vision: 9, composure: 10, flair: 10, off_the_ball: 14, work_rate: 13, teamwork: 13}
       physical: {pace: 14, acceleration: 14, agility: 15, balance: 14, strength: 13, jumping_reach: 13, stamina: 15, natural_fitness: 16}
     - id: 103
       name: Andre Molnar
@@ -196,7 +196,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 13
       technical: {passing: 11, crossing: 8, finishing: 7, heading: 13, first_touch: 11, dribbling: 8, tackling: 16, marking: 17, technique: 8}
-      mental: {anticipation: 13, decisions: 13, vision: 9, composure: 11, flair: 4}
+      mental: {anticipation: 13, decisions: 13, vision: 9, composure: 11, flair: 4, off_the_ball: 7, work_rate: 14, teamwork: 14}
       physical: {pace: 13, acceleration: 9, agility: 9, balance: 11, strength: 15, jumping_reach: 15, stamina: 12, natural_fitness: 15}
     - id: 104
       name: Viktor Hale
@@ -206,7 +206,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 8
       technical: {passing: 13, crossing: 6, finishing: 6, heading: 16, first_touch: 12, dribbling: 6, tackling: 15, marking: 16, technique: 10}
-      mental: {anticipation: 14, decisions: 14, vision: 10, composure: 14, flair: 5}
+      mental: {anticipation: 14, decisions: 14, vision: 10, composure: 14, flair: 5, off_the_ball: 7, work_rate: 14, teamwork: 12}
       physical: {pace: 12, acceleration: 13, agility: 11, balance: 13, strength: 16, jumping_reach: 15, stamina: 11, natural_fitness: 13}
     - id: 105
       name: Joao Brandt
@@ -216,7 +216,7 @@ away:
       preferred_foot: LEFT
       weak_foot: 11
       technical: {passing: 15, crossing: 12, finishing: 10, heading: 12, first_touch: 14, dribbling: 11, tackling: 12, marking: 10, technique: 15}
-      mental: {anticipation: 14, decisions: 11, vision: 11, composure: 12, flair: 11}
+      mental: {anticipation: 14, decisions: 11, vision: 11, composure: 12, flair: 11, off_the_ball: 11, work_rate: 15, teamwork: 16}
       physical: {pace: 14, acceleration: 15, agility: 14, balance: 14, strength: 10, jumping_reach: 10, stamina: 17, natural_fitness: 15}
     - id: 106
       name: Mateo Quill
@@ -226,7 +226,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 14
       technical: {passing: 14, crossing: 10, finishing: 11, heading: 10, first_touch: 14, dribbling: 15, tackling: 11, marking: 10, technique: 16}
-      mental: {anticipation: 15, decisions: 13, vision: 14, composure: 11, flair: 11}
+      mental: {anticipation: 15, decisions: 13, vision: 14, composure: 11, flair: 11, off_the_ball: 15, work_rate: 15, teamwork: 16}
       physical: {pace: 13, acceleration: 15, agility: 13, balance: 12, strength: 11, jumping_reach: 13, stamina: 16, natural_fitness: 15}
     - id: 107
       name: Stefan Orlov
@@ -236,7 +236,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 9
       technical: {passing: 14, crossing: 13, finishing: 12, heading: 10, first_touch: 13, dribbling: 14, tackling: 12, marking: 11, technique: 13}
-      mental: {anticipation: 14, decisions: 16, vision: 15, composure: 13, flair: 11}
+      mental: {anticipation: 14, decisions: 16, vision: 15, composure: 13, flair: 11, off_the_ball: 13, work_rate: 14, teamwork: 14}
       physical: {pace: 12, acceleration: 14, agility: 14, balance: 11, strength: 10, jumping_reach: 11, stamina: 18, natural_fitness: 14}
     - id: 108
       name: Hugo Peltier
@@ -246,7 +246,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 12
       technical: {passing: 13, crossing: 16, finishing: 11, heading: 7, first_touch: 13, dribbling: 14, tackling: 6, marking: 7, technique: 14}
-      mental: {anticipation: 11, decisions: 13, vision: 14, composure: 12, flair: 18}
+      mental: {anticipation: 11, decisions: 13, vision: 14, composure: 12, flair: 18, off_the_ball: 15, work_rate: 14, teamwork: 11}
       physical: {pace: 15, acceleration: 16, agility: 15, balance: 13, strength: 11, jumping_reach: 11, stamina: 14, natural_fitness: 13}
     - id: 109
       name: Rafael Durant
@@ -256,7 +256,7 @@ away:
       preferred_foot: LEFT
       weak_foot: 15
       technical: {passing: 14, crossing: 14, finishing: 11, heading: 10, first_touch: 15, dribbling: 16, tackling: 6, marking: 6, technique: 15}
-      mental: {anticipation: 10, decisions: 10, vision: 12, composure: 11, flair: 17}
+      mental: {anticipation: 10, decisions: 10, vision: 12, composure: 11, flair: 17, off_the_ball: 13, work_rate: 12, teamwork: 10}
       physical: {pace: 19, acceleration: 18, agility: 14, balance: 14, strength: 12, jumping_reach: 9, stamina: 12, natural_fitness: 12}
     - id: 110
       name: Emil Castell
@@ -266,7 +266,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 10
       technical: {passing: 13, crossing: 9, finishing: 13, heading: 14, first_touch: 16, dribbling: 15, tackling: 8, marking: 6, technique: 15}
-      mental: {anticipation: 13, decisions: 13, vision: 10, composure: 13, flair: 11}
+      mental: {anticipation: 13, decisions: 13, vision: 10, composure: 13, flair: 11, off_the_ball: 15, work_rate: 13, teamwork: 12}
       physical: {pace: 15, acceleration: 15, agility: 16, balance: 13, strength: 14, jumping_reach: 13, stamina: 13, natural_fitness: 11}
     - id: 111
       name: Nico Varga
@@ -276,7 +276,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 13
       technical: {passing: 12, crossing: 8, finishing: 16, heading: 15, first_touch: 16, dribbling: 14, tackling: 7, marking: 7, technique: 15}
-      mental: {anticipation: 15, decisions: 14, vision: 13, composure: 14, flair: 13}
+      mental: {anticipation: 15, decisions: 14, vision: 13, composure: 14, flair: 13, off_the_ball: 13, work_rate: 11, teamwork: 10}
       physical: {pace: 17, acceleration: 14, agility: 14, balance: 13, strength: 14, jumping_reach: 12, stamina: 12, natural_fitness: 15}
   bench:
     - id: 112
@@ -286,7 +286,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 8
       technical: {passing: 9, crossing: 8, finishing: 6, heading: 5, first_touch: 9, dribbling: 4, tackling: 3, marking: 5, technique: 10}
-      mental: {anticipation: 14, decisions: 12, vision: 10, composure: 14, flair: 6}
+      mental: {anticipation: 14, decisions: 12, vision: 10, composure: 14, flair: 6, off_the_ball: 7, work_rate: 11, teamwork: 14}
       physical: {pace: 11, acceleration: 10, agility: 14, balance: 13, strength: 12, jumping_reach: 15, stamina: 9, natural_fitness: 13}
       goalkeeping: {reflexes: 15, handling: 13, aerial_reach: 12}
     - id: 113
@@ -296,7 +296,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 11
       technical: {passing: 9, crossing: 7, finishing: 7, heading: 14, first_touch: 10, dribbling: 7, tackling: 15, marking: 14, technique: 9}
-      mental: {anticipation: 13, decisions: 12, vision: 7, composure: 11, flair: 5}
+      mental: {anticipation: 13, decisions: 12, vision: 7, composure: 11, flair: 5, off_the_ball: 9, work_rate: 10, teamwork: 13}
       physical: {pace: 11, acceleration: 10, agility: 11, balance: 14, strength: 17, jumping_reach: 17, stamina: 13, natural_fitness: 16}
     - id: 114
       name: Oscar Belmar
@@ -305,7 +305,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 14
       technical: {passing: 13, crossing: 14, finishing: 8, heading: 8, first_touch: 13, dribbling: 13, tackling: 14, marking: 14, technique: 11}
-      mental: {anticipation: 12, decisions: 12, vision: 11, composure: 10, flair: 9}
+      mental: {anticipation: 12, decisions: 12, vision: 11, composure: 10, flair: 9, off_the_ball: 12, work_rate: 17, teamwork: 14}
       physical: {pace: 16, acceleration: 13, agility: 13, balance: 11, strength: 11, jumping_reach: 11, stamina: 14, natural_fitness: 15}
     - id: 115
       name: Ivan Rooke
@@ -314,7 +314,7 @@ away:
       preferred_foot: RIGHT
       weak_foot: 9
       technical: {passing: 17, crossing: 11, finishing: 10, heading: 11, first_touch: 15, dribbling: 12, tackling: 11, marking: 11, technique: 14}
-      mental: {anticipation: 14, decisions: 15, vision: 16, composure: 15, flair: 12}
+      mental: {anticipation: 14, decisions: 15, vision: 16, composure: 15, flair: 12, off_the_ball: 14, work_rate: 17, teamwork: 12}
       physical: {pace: 13, acceleration: 15, agility: 15, balance: 12, strength: 13, jumping_reach: 11, stamina: 14, natural_fitness: 14}
     - id: 116
       name: Milan Teague
@@ -323,5 +323,5 @@ away:
       preferred_foot: RIGHT
       weak_foot: 12
       technical: {passing: 14, crossing: 8, finishing: 17, heading: 16, first_touch: 15, dribbling: 13, tackling: 5, marking: 4, technique: 16}
-      mental: {anticipation: 14, decisions: 12, vision: 11, composure: 15, flair: 14}
+      mental: {anticipation: 14, decisions: 12, vision: 11, composure: 15, flair: 14, off_the_ball: 14, work_rate: 12, teamwork: 13}
       physical: {pace: 14, acceleration: 15, agility: 14, balance: 15, strength: 13, jumping_reach: 13, stamina: 14, natural_fitness: 14}

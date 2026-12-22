@@ -12,13 +12,44 @@ from engine.vec import Vec2
 
 
 class PitchControl:
-    """Milestone 5b adds control of space; 5a needs only passing lanes and races."""
+    """Races to a spot, passing lanes and control of space."""
 
     def __init__(self, steering: Steering) -> None:
         self._steering = steering
 
     def arrival_time(self, p: PlayerInMatch, spot: Vec2) -> float:
         return self._steering.time_to_reach(p, spot)
+
+    def control(self, team: Team, spot: Vec2, state: MatchState) -> float:
+        """The share of `spot` that belongs to `team`, 0 to 1: who would get there first.
+
+        Uses a quick estimate of running time, because it's asked for the whole pitch.
+        """
+
+        def quickest(side: Team) -> float:
+            return min(
+                (
+                    (p.position + p.velocity * c.CONTROL_LOOK_AHEAD).distance_to(spot)
+                    for p in state.teams[side].on_pitch
+                ),
+                default=math.inf,
+            )
+
+        lead = (quickest(state.opponent(team)) - quickest(team)) / c.RACE_TOP_SPEED
+        return _logistic(lead / c.CONTROL_TIME_SCALE)
+
+    def space_behind(self, team: Team, state: MatchState) -> float:
+        """Metres between the opponents' last outfield line and their goal line."""
+        forward = state.attacking_direction[team]
+        line = max(
+            (
+                o.position.x * forward
+                for o in state.teams[state.opponent(team)].on_pitch
+                if not o.is_goalkeeper
+            ),
+            default=0.0,
+        )
+        return max(0.0, c.PITCH_LENGTH / 2 - max(0.0, line))
 
     def interception_risk(
         self, start: Vec2, target: Vec2, passing_team: Team, state: MatchState, ball_speed: float

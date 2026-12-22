@@ -1,11 +1,15 @@
 """The batch runner's results depend only on the seeds."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 from tools.batch import MatchSummary, play_many, report
 
 
 def test_results_do_not_depend_on_the_number_of_workers():
-    alone = play_many(2, first_seed=5, workers=1)
-    shared = play_many(2, first_seed=5, workers=2)
+    with ThreadPoolExecutor(1) as background:  # both at once, to save time
+        sharing = background.submit(play_many, 2, first_seed=5, workers=2)
+        alone = play_many(2, first_seed=5, workers=1)
+        shared = sharing.result()
     assert alone == shared
     assert [m.seed for m in shared] == [5, 6]
 

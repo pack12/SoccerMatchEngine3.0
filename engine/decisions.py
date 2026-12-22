@@ -101,7 +101,6 @@ _CHASE_SPEED = 6.0
 _CHASE_SECONDS = 4.0
 _STAND_OFF = 1.4  # metres between a closing-down player and the carrier
 _PLAY_HEIGHT = 2.2  # metres: low enough for someone to head
-_BOX_RUN_WHEN_BALL_X = 30.0
 _SHIFT_X, _SHIFT_Y = 0.5, 0.35  # share of the ball's movement the defending block follows
 _DEEPEST_LINE = -46.0
 _TACKLE_DISTANCE, _TACKLE_CHANCE = 2.0, 0.05  # chance per tick
@@ -113,12 +112,11 @@ _SECOND_MAN_X = 60.0  # a second player closes down once the ball is behind this
 _CUT_OFF = 5.0  # metres goal-side of the carrier: whoever is nearest to there goes to him
 
 
-class OffBallPlaceholder:
-    """What players do without the ball, until milestones 5b and 5c replace it.
+class DefendingPlaceholder:
+    """Defending and going to the ball, until milestone 5c replaces it.
 
-    One player per team goes to the ball, or two near their own goal, and may tackle the
-    carrier. Defenders mark the nearest attacker, attackers run into the box, and everyone
-    else holds formation.
+    One player per team goes to a free ball. Two go to an opponent who has it, and may tackle
+    him. Defenders mark the nearest attacker, and everyone else holds formation.
     """
 
     def __init__(self, physics: Physics) -> None:
@@ -126,28 +124,29 @@ class OffBallPlaceholder:
         self._planned_tick = -1
         self._chase: dict[int, Vec2] = {}
 
-    def decide(self, p: PlayerInMatch, state: MatchState, rng: SeededRng) -> Action:
-        if state.status is PlayStatus.DEAD_BALL:
-            return MoveTo(self._holding_spot(p, state), Intensity.JOG)
+    def go_to_ball(
+        self, p: PlayerInMatch, state: MatchState, rng: SeededRng
+    ) -> Action | None:
+        """If he's the one going for the ball this tick, how."""
         self._plan_chase(state)
-        if p.player.id in self._chase:
-            owner = state.ball_owner
-            if (
-                owner is not None
-                and owner.position.distance_to(p.position) < _TACKLE_DISTANCE
-                and rng.random() < _TACKLE_CHANCE
-            ):
-                slides = rng.random() < _SLIDE_SHARE
-                return Tackle(owner, TackleKind.SLIDING if slides else TackleKind.STANDING)
-            return MoveTo(self._chase[p.player.id], Intensity.SPRINT)
+        if p.player.id not in self._chase:
+            return None
+        owner = state.ball_owner
+        if (
+            owner is not None
+            and owner.position.distance_to(p.position) < _TACKLE_DISTANCE
+            and rng.random() < _TACKLE_CHANCE
+        ):
+            slides = rng.random() < _SLIDE_SHARE
+            return Tackle(owner, TackleKind.SLIDING if slides else TackleKind.STANDING)
+        return MoveTo(self._chase[p.player.id], Intensity.SPRINT)
+
+    def mark(self, p: PlayerInMatch, state: MatchState) -> Action | None:
         spot = self._mark(p, state)
-        if spot is not None:
-            is_behind = p.position.distance_to(spot) > _SPRINT_TO_MARK
-            return MoveTo(spot, Intensity.SPRINT if is_behind else Intensity.RUN)
-        spot = self._box_run(p, state)
-        if spot is not None:
-            return MoveTo(spot, Intensity.RUN)
-        return MoveTo(self._holding_spot(p, state), Intensity.JOG)
+        if spot is None:
+            return None
+        is_behind = p.position.distance_to(spot) > _SPRINT_TO_MARK
+        return MoveTo(spot, Intensity.SPRINT if is_behind else Intensity.RUN)
 
     @staticmethod
     def _mark(p: PlayerInMatch, state: MatchState) -> Vec2 | None:
@@ -174,23 +173,7 @@ class OffBallPlaceholder:
         return attacker.position + side * _MARK_GAP
 
     @staticmethod
-    def _box_run(p: PlayerInMatch, state: MatchState) -> Vec2 | None:
-        """Attackers get into the box, onside, once the ball is well forward."""
-        forward = state.attacking_direction[p.team]
-        if state.team_in_possession is not p.team:
-            return None
-        if state.ball.position.x * forward < _BOX_RUN_WHEN_BALL_X:
-            return None
-        slot = p.slot.formation_slot
-        if slot.position not in (Position.ST, Position.W, Position.AM):
-            return None
-        side = math.copysign(1.0, slot.base_in_possession.y or 1.0) * forward
-        across = 3.0 if slot.position is Position.ST else 8.0
-        x = min(43.0, state.offside_line(p.team) - 0.5)
-        return Vec2(forward * x, side * across)
-
-    @staticmethod
-    def _holding_spot(p: PlayerInMatch, state: MatchState) -> Vec2:
+    def holding_spot(p: PlayerInMatch, state: MatchState) -> Vec2:
         """His formation spot, with the whole block following the ball."""
         anchor = state.teams[p.team].tactic.anchor_for(p, state)
         if p.is_goalkeeper:
