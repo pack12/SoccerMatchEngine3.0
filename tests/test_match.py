@@ -66,15 +66,21 @@ def test_everyone_reaches_a_mirrored_spot_in_each_half():
             attacking = shapes[period][pid] == "ATTACKING"
             base = slot.base_in_possession if attacking else slot.base_out_of_possession
             direction = home_direction if pid < 100 else -home_direction
-            assert (x, y) == pytest.approx((base.x * direction, base.y * direction))
+            assert (x, y) == pytest.approx((base.x * direction, base.y * direction), abs=0.02)
 
 
-def test_players_never_exceed_walking_speed():
-    watcher = Watcher(lambda s: {p.player.id: p.position for p in s.players()})
+def test_players_jog_to_their_spots():
+    watcher = Watcher(lambda s: max(p.velocity.length() for p in s.players()))
     play(1, watcher)
-    limit = c.WALK_SPEED * c.TICK_SECONDS + 1e-9
-    for before, after in zip(watcher.seen, watcher.seen[1:]):
-        assert all(before[i].distance_to(after[i]) <= limit for i in after)
+    assert max(watcher.seen) == pytest.approx(c.JOG_SPEED)
+
+
+def test_condition_drops_and_partly_recovers_at_half_time():
+    watcher = Watcher(lambda s: sum(p.condition for p in s.players()) / 22)
+    play(1, watcher)
+    before, after = watcher.seen[TICKS_PER_HALF - 2], watcher.seen[TICKS_PER_HALF - 1]
+    assert before < watcher.seen[0]
+    assert before < after <= watcher.seen[0] + 0.001
 
 
 def test_an_engine_plays_only_one_match():

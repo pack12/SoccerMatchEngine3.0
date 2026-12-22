@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from engine.actions import Action
 from engine.clock import MatchClock
 from engine.player import Player
 from engine.setup import LineupSlot, Team
 from engine.tactic import Phase, Position, Tactic
-from engine.vec import Vec2
+from engine.vec import ZERO2, ZERO3, Vec2, Vec3
 
 
 @dataclass(eq=False)
@@ -17,6 +18,11 @@ class PlayerInMatch:
     slot: LineupSlot
     team: Team
     position: Vec2
+    velocity: Vec2 = ZERO2
+    desired_velocity: Vec2 = ZERO2  # set by Steering, followed by Physics
+    intent: Action | None = None
+    condition: float = 1.0  # 0 to 1, long-term
+    sprint_energy: float = 1.0  # 0 to 1, short-term
 
     @property
     def is_goalkeeper(self) -> bool:
@@ -35,8 +41,15 @@ class TeamInMatch:
 
 
 @dataclass(eq=False)
+class Ball:
+    position: Vec3 = ZERO3  # z is the height of the bottom of the ball
+    velocity: Vec3 = ZERO3
+
+
+@dataclass(eq=False)
 class MatchState:
     clock: MatchClock
+    ball: Ball
     attacking_direction: dict[Team, int]  # +1 attacks toward +x, -1 toward -x
     kick_off_team: Team
     teams: dict[Team, TeamInMatch]
