@@ -6,9 +6,13 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from engine.events import EventLog, EventType, PassOutcome
+from engine.actions import BodyPart, PassType
+from engine.events import EventLog, EventType, GoalOutcome, PassOutcome, ShotOutcome
+from engine.keeper import SaveOutcome
 from engine.setup import MatchSetup, Team
 from engine.state import RestartType
+
+_ON_TARGET = (ShotOutcome.GOAL, ShotOutcome.SAVED)
 
 
 @dataclass
@@ -17,6 +21,14 @@ class TeamStats:
     passes: int = 0
     passes_completed: int = 0
     interceptions: int = 0
+    goals: int = 0
+    shots: int = 0
+    shots_on_target: int = 0
+    headed_shots: int = 0
+    xg: float = 0.0
+    crosses: int = 0
+    aerial_duels_won: int = 0
+    offsides: int = 0
     restarts: Counter[RestartType] = field(default_factory=Counter)
 
     @property
@@ -48,11 +60,18 @@ class MatchStats:
                 EventType.RESTART,
                 EventType.INTERCEPTION,
             )
-            stops = event.type is EventType.PERIOD_END or event.outcome is PassOutcome.OUT
-            if (starts or stops) and holder is not None:
+            caught = event.type is EventType.SHOT and event.reason == SaveOutcome.CAUGHT.value
+            stops = event.type in (
+                EventType.PERIOD_END,
+                EventType.GOAL,
+                EventType.OFFSIDE,
+            ) or event.outcome in (PassOutcome.OUT, ShotOutcome.OFF_TARGET)
+            if (starts or stops or caught) and holder is not None:
                 teams[holder].possession_ticks += event.tick - since
             if starts:
                 holder, since = team, event.tick
+            elif caught and team is not None:
+                holder, since = _other(teams, team), event.tick
             elif stops:
                 holder = None
 
@@ -61,8 +80,26 @@ class MatchStats:
             if event.type is EventType.PASS:
                 teams[team].passes += 1
                 teams[team].passes_completed += event.outcome is PassOutcome.COMPLETE
+                teams[team].crosses += event.pass_type is PassType.CROSS
             elif event.type is EventType.INTERCEPTION:
-                teams[team].interceptions += 1
+                # Without a passer it's a loose ball recovered, not an interception.
+                teams[team].interceptions += event.target_id is not None
+            elif event.type is EventType.SHOT:
+                teams[team].shots += 1
+                teams[team].shots_on_target += event.outcome in _ON_TARGET
+                teams[team].headed_shots += event.body_part is BodyPart.HEAD
+                teams[team].xg += event.xg or 0.0
+            elif event.type is EventType.GOAL:
+                own_goal = event.outcome is GoalOutcome.OWN_GOAL
+                teams[_other(teams, team) if own_goal else team].goals += 1
+            elif event.type is EventType.AERIAL_DUEL:
+                teams[team].aerial_duels_won += 1
+            elif event.type is EventType.OFFSIDE:
+                teams[team].offsides += 1
             elif event.type is EventType.RESTART and event.from_set_piece is not None:
                 teams[team].restarts[event.from_set_piece] += 1
         return MatchStats(teams)
+
+
+def _other(teams: Mapping[Team, TeamStats], team: Team) -> Team:
+    return next(t for t in teams if t is not team)

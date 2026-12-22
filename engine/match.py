@@ -23,7 +23,7 @@ from engine.state import Ball, MatchState, PlayerInMatch, PlayStatus, RestartTyp
 from engine.stats import MatchStats
 from engine.steering import Steering
 from engine.tactic import Phase
-from engine.vec import Vec2, Vec3
+from engine.vec import Vec2
 
 
 class Renderer(Protocol):
@@ -58,14 +58,13 @@ class MatchEngine:
         pitch = Pitch()
         attributes = AttributeModel()
         self._steering = Steering(attributes)
-        self._physics = Physics(attributes)
+        self._physics = Physics(attributes, pitch)
         self._condition = ConditionModel(attributes)
         self._referee = Referee(pitch, self._possessions, self._log)
         self._actions = ActionResolver(
-            attributes, self._physics, self._referee, self._possessions, self._log
+            attributes, self._physics, self._referee, self._possessions, self._log, pitch
         )
         self._decisions = decisions or PlaceholderDecisionMaker(self._physics)
-        self._pitch = pitch
         self._renderers = tuple(renderers)
         kick_off_team = self._referee.coin_toss(setup.home, setup.away, self._rng)
         self._state = initial_state(setup, kick_off_team, pitch)
@@ -101,23 +100,12 @@ class MatchEngine:
         for p in players:
             p.desired_velocity = self._steering.desired_velocity(p)
         path = self._physics.step(state, c.TICK_SECONDS)
-        self._settle_ball(path, starts)
+        self._actions.settle_ball(state, path, starts, self._rng)
         for p in players:
             self._condition.update(p, c.TICK_SECONDS)
         self._advance_time()
         for renderer in self._renderers:
             renderer.on_tick(state)
-
-    def _settle_ball(self, path: list[Vec3], starts: dict[int, Vec2]) -> None:
-        """Touches first, but only up to where the ball crossed a line."""
-        state = self._state
-        if state.status is not PlayStatus.IN_PLAY:
-            return
-        left = self._pitch.exit_point(path)
-        reachable = path if left is None else path[: left[0] + 2]
-        travelled = self._actions.resolve_ball(state, reachable, starts, self._rng)
-        if self._referee.check(state, travelled):
-            self._actions.ball_out(state)
 
     def _advance_time(self) -> None:
         state = self._state

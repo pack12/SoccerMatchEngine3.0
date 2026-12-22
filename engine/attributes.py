@@ -24,6 +24,34 @@ class AttributeModel:
     def anticipation(self, p: PlayerInMatch) -> float:
         return p.player.attributes.mental.anticipation
 
+    def crossing(self, p: PlayerInMatch) -> float:
+        technical = p.player.attributes.technical
+        return (2 * technical.crossing + technical.technique) / 3
+
+    def finishing(self, p: PlayerInMatch) -> float:
+        technical = p.player.attributes.technical
+        return (2 * technical.finishing + technical.technique) / 3
+
+    def heading(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.technical.heading
+
+    def strength(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.physical.strength
+
+    def header_reach(self, p: PlayerInMatch) -> float:
+        """The highest ball he can head, in metres. Jump timing joins in milestone 5c."""
+        jump = c.JUMP_BASE + c.JUMP_PER_POINT * p.player.attributes.physical.jumping_reach
+        return p.player.height_cm / 100 * c.STANDING_REACH + jump
+
+    def reflexes(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.goalkeeping.reflexes
+
+    def handling(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.goalkeeping.handling
+
+    def aerial_reach(self, p: PlayerInMatch) -> float:
+        return p.player.attributes.goalkeeping.aerial_reach
+
     def success_shift(self, value: float) -> float:
         """How much a skill adds to (or takes from) an average player's chance."""
         return c.CHANCE_PER_POINT * (value - c.AVERAGE_ATTRIBUTE)

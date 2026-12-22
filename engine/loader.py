@@ -7,7 +7,15 @@ from typing import Any
 
 import yaml
 
-from engine.player import Attributes, Mental, Physical, Player, Technical
+from engine.player import (
+    Attributes,
+    Foot,
+    Goalkeeping,
+    Mental,
+    Physical,
+    Player,
+    Technical,
+)
 from engine.setup import Lineup, LineupSlot, MatchSetup, Team
 from engine.tactic import Formation, FormationSlot, Position, Tactic
 from engine.vec import Vec2
@@ -58,10 +66,14 @@ def _player(raw: dict[str, Any]) -> Player:
         id=raw["id"],
         name=raw["name"],
         match_fitness=raw["match_fitness"],
+        height_cm=raw["height_cm"],
+        preferred_foot=Foot(raw["preferred_foot"]),
+        weak_foot=raw["weak_foot"],
         attributes=Attributes(
             technical=Technical(**raw["technical"]),
             mental=Mental(**raw["mental"]),
             physical=Physical(**raw["physical"]),
+            goalkeeping=Goalkeeping(**raw.get("goalkeeping", {})),
         ),
     )
 

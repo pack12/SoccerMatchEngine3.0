@@ -27,7 +27,8 @@ class Vec2:
         return math.sqrt(self.x * self.x + self.y * self.y)
 
     def distance_to(self, other: Vec2) -> float:
-        return (other - self).length()
+        dx, dy = other.x - self.x, other.y - self.y
+        return math.sqrt(dx * dx + dy * dy)
 
 
 ZERO2 = Vec2(0.0, 0.0)

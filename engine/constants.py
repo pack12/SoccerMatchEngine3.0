@@ -13,6 +13,9 @@ PENALTY_AREA_DEPTH = 16.5
 PENALTY_AREA_WIDTH = 40.32
 GOAL_AREA_DEPTH = 5.5
 GOAL_AREA_WIDTH = 18.32
+GOAL_WIDTH = 7.32
+GOAL_HEIGHT = 2.44
+FRAME_THICKNESS = 0.12  # posts and crossbar
 BALL_RADIUS = 0.11
 
 # Laws: how far opponents must be from the ball at a restart, in metres
@@ -70,6 +73,8 @@ BOUNCE_RESTITUTION = 0.6  # vertical speed kept
 BOUNCE_GRIP = 0.8  # horizontal speed kept
 MIN_BOUNCE_SPEED = 0.5  # m/s: slower rebounds become rolling
 ROLLING_DECELERATION = 1.2  # m/s^2
+FRAME_SPEED_KEPT = 0.5  # off a post or the bar
+FRAME_GLANCE = 0.25  # share of the speed that turns sideways
 
 # Launching the ball: elevation in degrees for each delivery
 FLOATED_ANGLE = 45.0
@@ -104,6 +109,88 @@ MISCONTROL_MIN_SPEED = 1.5  # m/s
 MISCONTROL_ANGLE = 0.8  # radians, one standard deviation
 KICK_RECOVERY_TICKS = 2  # before he can act again after a kick
 BEATEN_RECOVERY_TICKS = 2  # after missing an interception or losing control
+
+# Shooting
+SHOT_SPEED = 25.0  # m/s
+SHOT_ANGLE_ERROR = 0.14  # radians either side, one standard deviation at average skill
+SHOT_HEIGHT_ERROR = 0.08  # radians up or down
+MISHIT_CHANCE = 0.03  # per point of strike difficulty, at average skill
+MISHIT_ERROR = 3.0  # error multiplier for a mis-hit
+MISHIT_SPEED = 0.6  # share of the usual speed
+AIR_SHOT_CHANCE = 0.04  # per point of difficulty above a standard shot
+# Strike difficulty: 1 is a standard shot with the stronger foot
+FIRST_TIME_DIFFICULTY = 1.3
+HALF_VOLLEY_DIFFICULTY = 1.6
+VOLLEY_DIFFICULTY = 1.9
+WEAK_FOOT_DIFFICULTY = 0.8  # extra share for the worst possible weak foot
+FAST_BALL_DIFFICULTY = 0.015  # extra per m/s of the incoming ball
+
+# Expected goals: a logistic curve
+XG_BASE = -0.9
+XG_PER_METRE = -0.11
+XG_PER_RADIAN = 1.9  # of the goal mouth he can see
+XG_HEADER = -1.2
+XG_VOLLEY = -0.5
+XG_HALF_VOLLEY = -0.3
+XG_FIRST_TIME = -0.1
+
+# Aerial balls
+HEADER_MIN_HEIGHT = 1.3  # metres: above this a ball is played with the head or chest
+HEADER_RADIUS = 1.0
+STANDING_REACH = 0.97  # share of his height a player's forehead reaches
+JUMP_BASE = 0.3  # metres
+JUMP_PER_POINT = 0.018
+AERIAL_REACH_WEIGHT = 4.0  # per metre
+AERIAL_HEADING_WEIGHT = 0.06  # per attribute point
+AERIAL_STRENGTH_WEIGHT = 0.04
+AERIAL_CONTROL_PENALTY = 0.2
+HEADER_SPEED = 15.0
+HEADER_ANGLE_ERROR = 0.16
+HEADER_HEIGHT_ERROR = 0.12
+CLEARANCE_SPEED = 15.0
+CLEARANCE_ELEVATION = 0.6  # radians
+
+# Blocks
+BLOCK_RADIUS = 0.5
+BLOCK_CHANCE = 0.6
+SHOT_LIVE_SPEED = 10.0  # m/s: slower shots are just loose balls
+DEFLECTION_ANGLE = 0.7
+DEFLECTION_SPEED_KEPT = 0.4
+BLOCK_REBOUND_CHANCE = 0.6  # comes back the way it came, rather than skewing on
+
+# Goalkeepers
+KEEPER_CENTRE_HEIGHT = 1.0  # metres: reach is measured from here
+KEEPER_STANDING_REACH = 1.0
+KEEPER_MAX_REACH = 2.9
+KEEPER_REACTION_SECONDS = 0.15
+KEEPER_DIVE_SPEED = 5.5  # m/s
+KEEPER_DIVE_PER_REFLEX = 0.12
+SAVE_CHANCE = 0.93
+SAVE_STRETCH_PENALTY = 0.25  # at full stretch
+SAVE_SPEED_PENALTY = 0.01  # per m/s above KEEPER_EASY_SPEED
+KEEPER_EASY_SPEED = 18.0
+CATCH_CHANCE = 0.65
+CATCH_STRETCH_PENALTY = 0.5
+CLAIM_CHANCE = 0.85
+CLAIM_CROWD_PENALTY = 0.08  # per opponent challenging
+CLAIM_CATCH_CHANCE = 0.75
+KEEPER_CLAIM_RADIUS = 1.3
+KEEPER_CLAIM_HEIGHT = 0.5  # metres above his header reach, using his hands
+PARRY_SPEED = 7.0
+PARRY_FORWARD = 0.35  # how far forward of sideways a parry goes, on average
+PARRY_SPREAD = 0.5
+PARRY_POST_MARGIN = 0.4  # metres outside the post
+PUNCH_SPEED = 13.0
+PUNCH_LIFT = 0.5  # upward speed as a share of PUNCH_SPEED
+KEEPER_RECOVERY_TICKS = 3
+CLAIM_WATCH_DISTANCE = 45.0  # metres from goal at which he starts watching a free ball
+CLAIM_SECONDS = 3.0
+CLAIM_HEIGHT = 2.5
+CLAIM_RUN_SPEED = 5.5
+CLAIM_GOAL_DISTANCE = 7.0  # this close to goal he comes even if it's contested
+SHOT_WATCH_SECONDS = 1.5
+KEEPER_OFF_LINE_SHARE = 0.13  # of the ball's distance from goal
+KEEPER_MIN_OFF_LINE, KEEPER_MAX_OFF_LINE = 0.8, 9.0
 
 # Restarts
 MIN_RESTART_TICKS = 8  # even a restart that's ready at once takes a moment

@@ -27,6 +27,9 @@ class World:
     def __init__(self, home, away=(), seed=1):
         self.state = make_state()
         self.home, self.away = self.state.teams
+        # Deep opponents out by the corner flags, so nobody is offside by accident.
+        deep = [at(50, y, player_id=190 + i) for i, y in enumerate((-33, 33))]
+        away = [*away, *deep[len(away) :]]
         for team, players in ((self.home, home), (self.away, away)):
             for p in players:
                 p.team = team
@@ -51,13 +54,13 @@ class World:
         self.actions.dispatch(Pass(receiver, delivery), passer, self.state, self.rng)
 
     def run(self, ticks):
-        """Players stand still; only the ball moves. Stops once someone controls it."""
+        """Players stand still; only the ball moves. Stops once it's controlled or dead."""
         for _ in range(ticks):
             starts = {p.player.id: p.position for p in self.state.players()}
             path = PHYSICS.step(self.state, c.TICK_SECONDS)
-            self.actions.resolve_ball(self.state, path, starts, self.rng)
+            self.actions.settle_ball(self.state, path, starts, self.rng)
             self.state.tick += 1
-            if self.state.ball_owner:
+            if self.state.ball_owner or self.state.status is PlayStatus.DEAD_BALL:
                 return
 
     def events(self, kind):
