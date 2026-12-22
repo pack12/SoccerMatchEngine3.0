@@ -155,11 +155,14 @@ class PygameRenderer:
 
     def _draw_header(self, snapshot: Snapshot) -> None:
         pygame.draw.rect(self._screen, HEADER_BACKGROUND, (0, 0, self._size[0], HEADER))
-        period = snapshot.period.value.replace("_", " ").capitalize()
+        period = _readable(snapshot.period.value)
         speed = "Paused" if self._paused else f"{self._speed}x"
         middle = HEADER // 2
         title = self._title_font.render(snapshot.score_line, True, WHITE)
         self._screen.blit(title, title.get_rect(midleft=(MARGIN, middle)))
+        if snapshot.restart:
+            restart = self._title_font.render(_readable(snapshot.restart), True, WHITE)
+            self._screen.blit(restart, restart.get_rect(center=(self._size[0] // 2, middle)))
         status = self._title_font.render(f"{period}  {snapshot.minute}'  {speed}", True, WHITE)
         self._screen.blit(status, status.get_rect(midright=(self._size[0] - MARGIN, middle)))
 
@@ -168,3 +171,7 @@ class PygameRenderer:
         x = MARGIN + (point.x + self._pitch.length / 2) * SCALE
         y = HEADER + MARGIN + (self._pitch.width / 2 - point.y) * SCALE
         return round(x), round(y)
+
+
+def _readable(name: str) -> str:
+    return name.replace("_", " ").capitalize()
